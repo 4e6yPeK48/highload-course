@@ -1,0 +1,1123 @@
+openapi: 3.1.0
+info:
+  title: listing-api
+  version: 1.0.0
+  description: Каталог, личные чтения, модерация и приём фото. Внутренний транспорт mTLS.
+servers:
+- url: https://listing-api.internal
+paths:
+  /v1/listings/{listingId}:
+    get:
+      operationId: getPublicListing
+      x-scenarios:
+      - S2
+      summary: Открыть доступную карточку
+      description: Карточка, контакт и ссылки на готовые варианты. Для отсутствующего, снятого или заблокированного
+        объявления возвращается общий 404 listing_unavailable.
+      security: []
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicListing'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+        '404':
+          $ref: '#/components/responses/Error404'
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+    patch:
+      operationId: updateListing
+      x-scenarios:
+      - S4
+      summary: Изменить или снять собственное объявление
+      description: Изменить или снять собственное объявление
+      security:
+      - sellerBearer: []
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteReceipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '410':
+          $ref: '#/components/responses/Error410'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          format: uuid
+        description: UUIDv7, действителен 24 часа от метки времени. Повторить с тем же телом и тем же ключом в том
+          же адресном контексте. Допуск будущей метки времени 5 минут.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                - action
+                - expectedEditVersion
+                - listing
+                properties:
+                  action:
+                    type: string
+                    const: edit
+                  expectedEditVersion:
+                    type: integer
+                    format: int64
+                    minimum: 1
+                  listing:
+                    $ref: '#/components/schemas/ListingDraft'
+              - type: object
+                additionalProperties: false
+                required:
+                - action
+                - expectedEditVersion
+                properties:
+                  action:
+                    type: string
+                    const: withdraw
+                  expectedEditVersion:
+                    type: integer
+                    format: int64
+                    minimum: 1
+      x-upstream-response-headers:
+        X-Operation-Event-Id:
+          schema:
+            type: string
+            minLength: 1
+            format: uuid
+          description: Корреляция подтверждения с исходящим событием. Gateway записывает значение в телеметрию и
+            снимает заголовок перед ответом клиенту.
+  /v1/listings:
+    post:
+      operationId: createListing
+      x-scenarios:
+      - S3
+      summary: Сохранить публикацию
+      description: 201 после фиксации объявления и события поиска. Переданные photoIds принадлежат продавцу и уже
+        приняты.
+      security:
+      - sellerBearer: []
+      responses:
+        '201':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteReceipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '410':
+          $ref: '#/components/responses/Error410'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          format: uuid
+        description: UUIDv7, действителен 24 часа от метки времени. Повторить с тем же телом и тем же ключом в том
+          же адресном контексте. Допуск будущей метки времени 5 минут.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingDraft'
+      x-upstream-response-headers:
+        X-Operation-Event-Id:
+          schema:
+            type: string
+            minLength: 1
+            format: uuid
+          description: Корреляция подтверждения с исходящим событием. Gateway записывает значение в телеметрию и
+            снимает заголовок перед ответом клиенту.
+  /v1/photo-batches:
+    post:
+      operationId: preparePhotoBatch
+      x-scenarios:
+      - S3
+      - S4
+      summary: Подготовить слоты для загрузки
+      description: Создаёт от одного до десяти слотов. Порядок ответа совпадает с порядком входного массива. Фото
+        можно принять и привязать в течение 24 часов.
+      security:
+      - sellerBearer: []
+      responses:
+        '201':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoBatch'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '410':
+          $ref: '#/components/responses/Error410'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          format: uuid
+        description: UUIDv7, действителен 24 часа от метки времени. Повторить с тем же телом и тем же ключом в том
+          же адресном контексте. Допуск будущей метки времени 5 минут.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - files
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  uniqueItems: false
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - sizeBytes
+                    - sha256
+                    - contentType
+                    properties:
+                      sizeBytes:
+                        type: integer
+                        format: int32
+                        minimum: 1
+                        maximum: 5242880
+                      sha256:
+                        type: string
+                        minLength: 1
+                        pattern: ^[a-f0-9]{64}$
+                      contentType:
+                        type: string
+                        enum:
+                        - image/jpeg
+                        - image/png
+                        - image/webp
+  /v1/photo-uploads/{photoId}:
+    put:
+      operationId: uploadPhoto
+      x-scenarios:
+      - S3
+      - S4
+      summary: Сохранить оригинал фото
+      description: Содержимое должно совпасть с объявленными размером, SHA-256 и MIME. Повтор тех же байтов в принятом
+        слоте возвращает то же 202. Исходник проверяется декодированием и лимитом 24 Мп.
+      security:
+      - sellerBearer: []
+      responses:
+        '202':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - photoId
+                - accepted
+                properties:
+                  photoId:
+                    type: string
+                    minLength: 1
+                    pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+                  accepted:
+                    type: boolean
+                    const: true
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '410':
+          $ref: '#/components/responses/Error410'
+        '411':
+          $ref: '#/components/responses/Error411'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: Content-Length
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 5242880
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+            x-max-bytes: 5242880
+          image/png:
+            schema:
+              type: string
+              format: binary
+            x-max-bytes: 5242880
+          image/webp:
+            schema:
+              type: string
+              format: binary
+            x-max-bytes: 5242880
+      x-upstream-response-headers:
+        X-Operation-Event-Id:
+          schema:
+            type: string
+            minLength: 1
+            format: uuid
+          description: Корреляция подтверждения с исходящим событием. Gateway записывает значение в телеметрию и
+            снимает заголовок перед ответом клиенту.
+  /v1/me/listings:
+    get:
+      operationId: listSellerListings
+      x-scenarios:
+      - S4
+      summary: Перечислить объявления продавца
+      description: До 20 объявлений включая снятые и заблокированные. Порядок по ID от новых к старым.
+      security:
+      - sellerBearer: []
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        description: Подписанный якорь сортировки. Клиент передаёт фильтры первой страницы повторно.
+  /v1/me/listings/{listingId}:
+    get:
+      operationId: getSellerListing
+      x-scenarios:
+      - S3
+      - S4
+      summary: Открыть собственное объявление
+      description: Открыть собственное объявление
+      security:
+      - sellerBearer: []
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivateListing'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+  /v1/moderation/listings/{listingId}:
+    get:
+      operationId: getModerationListing
+      x-scenarios:
+      - S5
+      summary: Открыть объявление для модерации
+      description: Открыть объявление для модерации
+      security:
+      - moderatorBearer: []
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivateListing'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+  /v1/moderation/listings/{listingId}/decision:
+    put:
+      operationId: decideModeration
+      x-scenarios:
+      - S5
+      summary: Поставить или снять блокировку
+      description: Меняет флаг модерации и пишет запись аудита. Флаг снятия принадлежит продавцу. Повтор с текущим
+        ключом возвращает сохранённый результат.
+      security:
+      - moderatorBearer: []
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteReceipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '410':
+          $ref: '#/components/responses/Error410'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          format: uuid
+        description: UUIDv7, действителен 24 часа от метки времени. Повторить с тем же телом и тем же ключом в том
+          же адресном контексте. Допуск будущей метки времени 5 минут.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                - action
+                - reason
+                - expectedEditVersion
+                properties:
+                  action:
+                    type: string
+                    const: block
+                  reason:
+                    type: string
+                    minLength: 1
+                    maxLength: 512
+                  expectedEditVersion:
+                    type: integer
+                    format: int64
+                    minimum: 1
+              - type: object
+                additionalProperties: false
+                required:
+                - action
+                - expectedEditVersion
+                properties:
+                  action:
+                    type: string
+                    const: unblock
+                  expectedEditVersion:
+                    type: integer
+                    format: int64
+                    minimum: 1
+      x-upstream-response-headers:
+        X-Operation-Event-Id:
+          schema:
+            type: string
+            minLength: 1
+            format: uuid
+          description: Корреляция подтверждения с исходящим событием. Gateway записывает значение в телеметрию и
+            снимает заголовок перед ответом клиенту.
+components:
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - requestId
+      properties:
+        code:
+          type: string
+          enum:
+          - invalid_request
+          - unauthenticated
+          - forbidden
+          - listing_unavailable
+          - not_found
+          - expired
+          - edit_conflict
+          - idempotency_conflict
+          - photo_conflict
+          - invalid_photo
+          - invalid_photo_set
+          - length_required
+          - too_large
+          - unsupported_image
+          - overloaded
+          - internal
+          - upstream_unavailable
+          - deadline_exceeded
+        message:
+          type: string
+          minLength: 1
+          maxLength: 256
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currentEditVersion:
+          type: integer
+          format: int64
+          minimum: 1
+    State:
+      type: object
+      additionalProperties: false
+      required:
+      - withdrawn
+      - blocked
+      - blockReason
+      properties:
+        withdrawn:
+          type: boolean
+        blocked:
+          type: boolean
+        blockReason:
+          oneOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+    Photo:
+      type: object
+      additionalProperties: false
+      required:
+      - photoId
+      - status
+      - url
+      properties:
+        photoId:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+        status:
+          type: string
+          enum:
+          - processing
+          - ready
+          - failed
+        url:
+          oneOf:
+          - type: string
+            minLength: 1
+            format: uri
+          - type: 'null'
+    ListingDraft:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - description
+      - categoryId
+      - cityId
+      - priceKopecks
+      - contact
+      - photoIds
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        categoryId:
+          type: integer
+          format: int32
+          minimum: 1
+        cityId:
+          type: integer
+          format: int32
+          minimum: 1
+        priceKopecks:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+        contact:
+          type: string
+          minLength: 1
+          maxLength: 256
+        photoIds:
+          type: array
+          minItems: 0
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+    PublicListing:
+      type: object
+      additionalProperties: false
+      required:
+      - listingId
+      - title
+      - description
+      - categoryId
+      - cityId
+      - priceKopecks
+      - contact
+      - version
+      - photos
+      properties:
+        listingId:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        categoryId:
+          type: integer
+          format: int32
+          minimum: 1
+        cityId:
+          type: integer
+          format: int32
+          minimum: 1
+        priceKopecks:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+        contact:
+          type: string
+          minLength: 1
+          maxLength: 256
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        photos:
+          type: array
+          minItems: 0
+          maxItems: 10
+          uniqueItems: false
+          items:
+            $ref: '#/components/schemas/Photo'
+    PrivateListing:
+      type: object
+      additionalProperties: false
+      required:
+      - listingId
+      - title
+      - description
+      - categoryId
+      - cityId
+      - priceKopecks
+      - contact
+      - version
+      - photos
+      - editVersion
+      - state
+      properties:
+        listingId:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        categoryId:
+          type: integer
+          format: int32
+          minimum: 1
+        cityId:
+          type: integer
+          format: int32
+          minimum: 1
+        priceKopecks:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+        contact:
+          type: string
+          minLength: 1
+          maxLength: 256
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        photos:
+          type: array
+          minItems: 0
+          maxItems: 10
+          uniqueItems: false
+          items:
+            $ref: '#/components/schemas/Photo'
+        editVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        state:
+          $ref: '#/components/schemas/State'
+    WriteReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - listingId
+      - version
+      - editVersion
+      - state
+      properties:
+        listingId:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        editVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        state:
+          $ref: '#/components/schemas/State'
+    PhotoBatch:
+      type: object
+      additionalProperties: false
+      required:
+      - batchId
+      - expiresAt
+      - slots
+      properties:
+        batchId:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+        expiresAt:
+          type: string
+          minLength: 1
+          format: date-time
+        slots:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: false
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - photoId
+            - uploadPath
+            properties:
+              photoId:
+                type: string
+                minLength: 1
+                pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+              uploadPath:
+                type: string
+                minLength: 1
+                pattern: ^/v1/photo-uploads/[a-z0-9_-]+$
+    SellerPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          minItems: 0
+          maxItems: 20
+          uniqueItems: false
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - listingId
+            - title
+            - cityId
+            - priceKopecks
+            - state
+            - editVersion
+            - version
+            properties:
+              listingId:
+                type: string
+                minLength: 1
+                pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+              title:
+                type: string
+                minLength: 1
+                maxLength: 120
+              cityId:
+                type: integer
+                format: int32
+                minimum: 1
+              priceKopecks:
+                type: integer
+                format: int64
+                minimum: 0
+                maximum: 1000000000000
+              state:
+                $ref: '#/components/schemas/State'
+              editVersion:
+                type: integer
+                format: int64
+                minimum: 1
+              version:
+                type: integer
+                format: int64
+                minimum: 1
+        nextCursor:
+          oneOf:
+          - type: string
+            minLength: 1
+            maxLength: 1024
+          - type: 'null'
+  responses:
+    Error400:
+      description: Некорректный формат, имя параметра, курсор или тело запроса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: Действительный bearer-токен отсутствует.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error403:
+      description: У токена отсутствует требуемая роль.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Объявление недоступно, чужой объект скрыт или слот загрузки отсутствует. Поля объявления не возвращаются.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: Конфликт предметной области. Стабильный код указывает на устаревшую версию, конфликт ключа, checksum
+        или привязки фото.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error410:
+      description: Закончился срок действия партии или ключа идемпотентности.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error411:
+      description: Для загрузки требуется Content-Length.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error413:
+      description: Размер файла превышает 5 МиБ.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error415:
+      description: Неподдерживаемый тип изображения.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error422:
+      description: Запрос не прошёл бизнес-валидацию, например фото ещё не принято, число фото или контрольная сумма
+        неверны.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error429:
+      description: Сработал лимит запросов или заполнился пул.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        Retry-After:
+          description: Минимальная пауза в секундах до отдельного повторного запроса.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+    Error500:
+      description: Неожиданная ошибка приложения.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error502:
+      description: Шлюз не получил корректный ответ от приложения.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: Временная недоступность сервиса, актуального primary или внешнего хранилища.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error504:
+      description: Истёк бюджет ожидания ответа.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  securitySchemes:
+    sellerBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Субъект токена — ID продавца. Права на запись проверяются также по владельцу.
+    moderatorBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Токен с ролью moderator.
+x-upstream-response-headers:
+  X-Operation-Outcome:
+    schema:
+      type: string
+      enum:
+      - ok
+      - expected_unavailable
+      - expected_conflict
+      - client_invalid
+      - service_failure
+    description: Внутренний класс результата для SLI. Gateway записывает класс из mTLS-ответа в метаданные лога
+      и снимает заголовок перед ответом клиенту.

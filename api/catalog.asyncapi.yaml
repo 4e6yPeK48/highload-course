@@ -1,0 +1,78 @@
+asyncapi: '3.0.0'
+info:
+  title: events
+  version: '1.0.0'
+  description: >-
+    События каталога. Сообщение может прийти повторно. Потребитель фиксирует
+    смещение до последнего непрерывно обработанного сообщения своей партиции.
+servers:
+  primary:
+    host: kafka.internal:9093
+    protocol: kafka-secure
+    description: Три зоны РФ, шифрование TLS и сервисная аутентификация.
+channels:
+  listingChanges:
+    address: listing.changed.v1
+    messages:
+      listingChanged:
+        name: ListingChanged
+        contentType: application/json
+        description: S3, S4, S5. Полная производная проекция или признак скрытия.
+        bindings:
+          kafka:
+            key:
+              type: string
+              description: listingId из полезной нагрузки.
+            bindingVersion: '0.5.0'
+        payload:
+          $ref: './events/listing-changed.schema.json'
+  photoJobs:
+    address: photo.accepted.v1
+    messages:
+      photoAccepted:
+        name: PhotoAccepted
+        contentType: application/json
+        description: S3, S4. Оригинал принят и готов к обработке.
+        bindings:
+          kafka:
+            key:
+              type: string
+              description: photoId из полезной нагрузки.
+            bindingVersion: '0.5.0'
+        payload:
+          $ref: './events/photo-accepted.schema.json'
+operations:
+  publishListingChanged:
+    action: send
+    channel:
+      $ref: '#/channels/listingChanges'
+    description: >-
+      S3, S4, S5. Outbox-relay отправляет исходный payload и ждёт acks=all.
+      Повтор после неясного ACK возможен с тем же eventId.
+    messages:
+      - $ref: '#/channels/listingChanges/messages/listingChanged'
+  consumeListingChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/listingChanges'
+    description: >-
+      S3, S4, S5. Search-indexer подтверждает смещение после поисковой видимости
+      своей или более новой версии. При недоступности индекса оставляет смещение.
+    messages:
+      - $ref: '#/channels/listingChanges/messages/listingChanged'
+  publishPhotoAccepted:
+    action: send
+    channel:
+      $ref: '#/channels/photoJobs'
+    description: S3, S4. Outbox-relay ждёт acks=all. Повторы сохраняют eventId и photoId.
+    messages:
+      - $ref: '#/channels/photoJobs/messages/photoAccepted'
+  consumePhotoAccepted:
+    action: receive
+    channel:
+      $ref: '#/channels/photoJobs'
+    description: >-
+      S3, S4. Photo-worker подтверждает смещение после фиксации результата в каталоге.
+      Если запись не подтверждена, доставка повторяется с прежним photoId.
+    messages:
+      - $ref: '#/channels/photoJobs/messages/photoAccepted'

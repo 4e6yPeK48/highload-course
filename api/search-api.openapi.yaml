@@ -1,0 +1,245 @@
+openapi: 3.1.0
+info:
+  title: search-api
+  version: 1.0.0
+  description: Поисковый HTTP API. Внутренний транспорт mTLS.
+servers:
+- url: https://search-api.internal
+paths:
+  /v1/search:
+    get:
+      operationId: searchListings
+      x-scenarios:
+      - S1
+      summary: Поиск объявлений
+      description: До 20 результатов. Границы цены включительны. Пустая выдача — 200. Курсор на 2 минуты содержит
+        ключ последней строки и привязан к запросу. Страницы читают текущий индекс, поэтому перемещение объявлений
+        при обновлении выдачи может давать пропуски и повторы.
+      security: []
+      responses:
+        '200':
+          description: Операция выполнена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: cityId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: minPriceKopecks
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+      - name: maxPriceKopecks
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - newest
+          - price_asc
+          - price_desc
+          default: newest
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        description: Подписанный якорь сортировки. Клиент передаёт фильтры первой страницы повторно.
+components:
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - requestId
+      properties:
+        code:
+          type: string
+          enum:
+          - invalid_request
+          - unauthenticated
+          - forbidden
+          - listing_unavailable
+          - not_found
+          - expired
+          - edit_conflict
+          - idempotency_conflict
+          - photo_conflict
+          - invalid_photo
+          - invalid_photo_set
+          - length_required
+          - too_large
+          - unsupported_image
+          - overloaded
+          - internal
+          - upstream_unavailable
+          - deadline_exceeded
+        message:
+          type: string
+          minLength: 1
+          maxLength: 256
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currentEditVersion:
+          type: integer
+          format: int64
+          minimum: 1
+    SearchResult:
+      type: object
+      additionalProperties: false
+      required:
+      - listingId
+      - title
+      - cityId
+      - priceKopecks
+      - thumbnailUrl
+      properties:
+        listingId:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        cityId:
+          type: integer
+          format: int32
+          minimum: 1
+        priceKopecks:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+        thumbnailUrl:
+          oneOf:
+          - type: string
+            minLength: 1
+            format: uri
+          - type: 'null'
+    SearchPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          minItems: 0
+          maxItems: 20
+          uniqueItems: false
+          items:
+            $ref: '#/components/schemas/SearchResult'
+        nextCursor:
+          oneOf:
+          - type: string
+            minLength: 1
+            maxLength: 1024
+          - type: 'null'
+  responses:
+    Error400:
+      description: Некорректный формат, имя параметра, курсор или тело запроса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error429:
+      description: Сработал лимит запросов или заполнился пул.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        Retry-After:
+          description: Минимальная пауза в секундах до отдельного повторного запроса.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+    Error500:
+      description: Неожиданная ошибка приложения.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error502:
+      description: Шлюз не получил корректный ответ от приложения.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: Временная недоступность сервиса, актуального primary или внешнего хранилища.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error504:
+      description: Истёк бюджет ожидания ответа.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+x-upstream-response-headers:
+  X-Operation-Outcome:
+    schema:
+      type: string
+      enum:
+      - ok
+      - expected_unavailable
+      - expected_conflict
+      - client_invalid
+      - service_failure
+    description: Внутренний класс результата для SLI. Gateway записывает класс из mTLS-ответа в метаданные лога
+      и снимает заголовок перед ответом клиенту.

@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: media-cdn
+  version: 1.0.0
+  description: Раздаёт готовые варианты по подписанному URL.
+servers:
+- url: https://media.listings.example
+paths:
+  /v1/photos/{photoId}/{variant}:
+    get:
+      operationId: getVariant
+      x-scenarios:
+      - S1
+      - S2
+      - S3
+      - S4
+      - S5
+      summary: Прочитать готовый вариант фото
+      parameters:
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{2}_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      - name: variant
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - thumb
+          - card
+      - name: exp
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        description: Срок действия ссылки, Unix seconds.
+      - name: sig
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 180
+        description: Подпись пути, варианта и срока.
+      responses:
+        '200':
+          description: Вариант WebP.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: Для клиента private, no-store. Политика CDN задаётся отдельно.
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Некорректный путь или параметры.
+        '403':
+          description: Подпись недействительна или ссылка просрочена.
+        '404':
+          description: Вариант отсутствует.
+        '429':
+          description: Превышен лимит запросов.
+        '502':
+          description: Origin недоступен.
+        '503':
+          description: CDN временно недоступен.
+        '504':
+          description: Превышено время ожидания origin.
