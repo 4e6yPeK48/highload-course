@@ -37,11 +37,25 @@ CREATE TABLE photos (
     status text NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved', 'processing', 'ready', 'failed')),
     accepted_at timestamptz,
     accepted_event_id uuid UNIQUE,
+    thumb_sha256 bytea CHECK (octet_length(thumb_sha256) = 32),
+    card_sha256 bytea CHECK (octet_length(card_sha256) = 32),
     CHECK ((status = 'reserved') = (accepted_event_id IS NULL)),
     CHECK ((status = 'reserved') = (accepted_at IS NULL)),
+    CHECK ((status = 'ready') = (thumb_sha256 IS NOT NULL)),
+    CHECK ((status = 'ready') = (card_sha256 IS NOT NULL)),
     UNIQUE (batch_id, slot)
 );
 CREATE INDEX photos_pending_idx ON photos (id) WHERE status = 'processing';
+
+-- #17c. Контур архивирования читает только поля, нужные для сверки копий.
+-- Первая сверка читает экспортированный снимок слота по первичному ключу:
+-- SELECT id, status, sha256, thumb_sha256, card_sha256 FROM photos
+-- WHERE id > $1 AND status <> 'reserved' ORDER BY id LIMIT $2;
+-- Маркер контрольной точки: SELECT pg_logical_emit_message(true, 'media-checkpoint', $1::text);
+-- Границу ставит COMMIT транзакции маркера, см. recovery-vault.md.
+CREATE PUBLICATION backup_photo_changes
+FOR TABLE photos (id, status, sha256, thumb_sha256, card_sha256)
+WITH (publish = 'insert, update');
 
 CREATE TABLE moderation_log (
     listing_id text NOT NULL REFERENCES listings(id),
@@ -383,9 +397,10 @@ CREATE FUNCTION prune_catalog_metadata() RETURNS void LANGUAGE sql AS $$
     );
 $$;
 
--- #14 S3, S4. ready передаётся после долговечной записи обоих вариантов.
+-- #14 S3, S4. ready и две SHA-256 передаются после долговечной записи обоих вариантов.
 -- failed — терминальная ошибка обработки. Запаздывающая доставка остаётся no-op.
-CREATE FUNCTION finish_photo(photo_id text, job_id uuid, result_status text)
+CREATE FUNCTION finish_photo(photo_id text, job_id uuid, result_status text,
+                             thumb_checksum bytea DEFAULT NULL, card_checksum bytea DEFAULT NULL)
 RETURNS text LANGUAGE plpgsql AS $$
 DECLARE photo photos%ROWTYPE;
 DECLARE item listings%ROWTYPE;
@@ -399,7 +414,8 @@ BEGIN
     IF photo.listing_id IS NOT NULL THEN
         SELECT * INTO item FROM listings WHERE id = photo.listing_id FOR UPDATE;
     END IF;
-    UPDATE photos SET status = result_status WHERE id = photo_id;
+    UPDATE photos SET status = result_status, thumb_sha256 = thumb_checksum, card_sha256 = card_checksum
+    WHERE id = photo_id;
     IF photo.id = ANY(item.photo_ids) THEN
         UPDATE listings SET version = version + 1 WHERE id = item.id RETURNING * INTO item;
         PERFORM enqueue_listing_change(item);
