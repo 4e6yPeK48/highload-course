@@ -1,0 +1,46 @@
+openapi: 3.1.0
+info:
+  title: gateway
+  version: 1.0.0
+  description: Публичный HTTP API. Методы и JSON одинаковы на внешней и внутренней стороне шлюза. Gateway формирует
+    ошибки прокси в общем формате Error.
+servers:
+- url: https://listings.example
+paths:
+  /v1/search:
+    $ref: ./search-api.openapi.yaml#/paths/~1v1~1search
+  /v1/listings/{listingId}:
+    $ref: ./listing-api.openapi.yaml#/paths/~1v1~1listings~1{listingId}
+  /v1/listings:
+    $ref: ./listing-api.openapi.yaml#/paths/~1v1~1listings
+  /v1/photo-batches:
+    $ref: ./listing-api.openapi.yaml#/paths/~1v1~1photo-batches
+  /v1/photo-uploads/{photoId}:
+    $ref: ./listing-api.openapi.yaml#/paths/~1v1~1photo-uploads~1{photoId}
+  /v1/me/listings:
+    $ref: ./listing-api.openapi.yaml#/paths/~1v1~1me~1listings
+  /v1/me/listings/{listingId}:
+    $ref: ./listing-api.openapi.yaml#/paths/~1v1~1me~1listings~1{listingId}
+  /v1/moderation/listings/{listingId}:
+    $ref: ./listing-api.openapi.yaml#/paths/~1v1~1moderation~1listings~1{listingId}
+  /v1/moderation/listings/{listingId}/decision:
+    $ref: ./listing-api.openapi.yaml#/paths/~1v1~1moderation~1listings~1{listingId}~1decision
+components:
+  securitySchemes:
+    sellerBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Субъект токена — ID продавца. Права на запись проверяются также по владельцу.
+    moderatorBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Токен с ролью moderator.
+x-forwarding:
+  responseCacheControl: no-store
+  internalResponseHeaders:
+  - X-Operation-Outcome
+  - X-Operation-Event-Id
+  description: Gateway сохраняет перечисленные заголовки в метаданных access log до их удаления из HTTP-ответа.
+    Локальные ошибки Envoy классифицируются шлюзом.

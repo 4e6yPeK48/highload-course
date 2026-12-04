@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PhotoAccepted",
+  "$comment": "S3, S4. Один job на принятый оригинал. job продолжает выполняться, пока фото не привязано к объявлению.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "schemaVersion", "occurredAt", "photoId", "objectKey", "sha256", "sizeBytes", "recipe"],
+  "properties": {
+    "eventId": {"type": "string", "format": "uuid"},
+    "schemaVersion": {"const": 1},
+    "occurredAt": {"type": "string", "format": "date-time"},
+    "photoId": {"type": "string", "pattern": "^[0-9a-f]{2}_[0-9a-f-]{36}$"},
+    "objectKey": {"type": "string", "pattern": "^originals/[0-9a-f_\\-]+$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sizeBytes": {"type": "integer", "minimum": 1, "maximum": 5242880},
+    "recipe": {"const": "webp-v1"}
+  }
+}
