@@ -28,6 +28,23 @@ names = ["gateway", "search-api", "listing-api", "outbox-relay", "search-indexer
          "photo-worker", "istio-ingressgateway", "istiod", "cnpg-cloudnative-pg"]
 assert set(hpas) == ({"search-api"} if prod else set())
 assert budgets == (set(names[:6]) if prod else set())
+# CPU milliseconds per second from REPLICAS, including cold search and catch-up.
+demand = {
+    "gateway": 30_675 * .30 + 200 * 5,
+    "search-api": 10_000 * .7,
+    "listing-api": 20_000 * .35 + 300 * .45 + 175 * .8 + 200 * (1.5 + 36),
+    "outbox-relay": 400 * .5 + 200 * .25 + 161 * .5,
+    "search-indexer": 800 * 2 + 8,
+    "photo-worker": 200 * 200,
+}
+proxy_demand = {
+    "gateway": 2 * 7535,
+    "search-api": 46_800 * .2,
+    "listing-api": 2 * (20_675 * .2 + 200 * 4),
+    "outbox-relay": 1761 * .2,
+    "search-indexer": 2400 * .2,
+    "photo-worker": 200 * (4 + 3 * .2),
+}
 for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
     for obj in objects(chart):
         if obj["kind"] != "Deployment":
@@ -41,27 +58,26 @@ for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
             assert rollout == {"maxSurge": int(prod), "maxUnavailable": int(not prod)}
             a = pod["metadata"]["annotations"]
             assert a["sidecar.istio.io/nativeSidecar"] == "true"
-            assert "readinessProbe" in container and pod["spec"]["terminationGracePeriodSeconds"] >= 75
+            assert all(key in container for key in ["startupProbe", "readinessProbe", "livenessProbe"])
+            pause = container["lifecycle"]["preStop"]["sleep"]["seconds"]
+            assert pause >= 10 and pause + 45 + 10 < pod["spec"]["terminationGracePeriodSeconds"]
             assert cpu <= resources(container["resources"]["limits"])[0]
             assert mem <= resources(container["resources"]["limits"])[1]
             proxy = int(a["sidecar.istio.io/proxyCPU"].removesuffix("m"))
             assert proxy <= int(a["sidecar.istio.io/proxyCPULimit"]) * 1000
             if prod:
                 n = hpas[name]["minReplicas"] if name in hpas else spec["replicas"]
-                passes = {"gateway": 2 * 7535, "search-api": 46800 * .2,
-                          "listing-api": 2 * (20675 * .2 + 200 * 4),
-                          "outbox-relay": 1761 * .2, "search-indexer": 2400 * .2,
-                          "photo-worker": 200 * (4 + 3 * .2)}
-                assert proxy * .7 * (n - math.ceil(n / 3)) >= passes[name], name
+                remaining = n - math.ceil(n / zones)
+                assert proxy * .7 * remaining >= proxy_demand[name], name
+                assert cpu * .7 * remaining >= demand[name], name
             if name in ("photo-worker", "listing-api"):
                 slots = {e["name"]: int(e["value"]) for e in container["env"]}
                 if name == "photo-worker":
                     assert slots["CPU_SLOTS"] == (3 if prod else 1)
                     assert slots["MAX_INFLIGHT"] == (96 if prod else 1)
                     if prod:
-                        surviving = spec["replicas"] * 2 // 3
                         rate = min(.7 * cpu / 200, slots["MAX_INFLIGHT"] / 8)
-                        assert rate * surviving >= 200
+                        assert rate * remaining >= 200
                 else:
                     assert slots["DECODE_SLOTS"] == (2 if prod else 1)
                     assert slots["MAX_UPLOADS"] == (167 if prod else 1)
@@ -104,8 +120,19 @@ print(env, "total", total(counts))
 if not prod:
     assert all(n == 1 for n in counts.values())
     cpu, mem = total(counts)
-    assert cpu <= 5250 and mem <= 10240
+    assert (cpu, mem) == (5050, 7424) and cpu <= 5250 and mem <= 10240
     sys.exit()
+
+# Reconcile the three NODES rows with the rendered requests, counting reserves once.
+immediate = dict(counts)
+for key in names + ["pg"]:
+    n = hpas[key]["minReplicas"] if key in hpas else counts[key]
+    immediate[key] = n - math.ceil(n / zones)
+rescheduled = dict(counts, pg=immediate["pg"])
+assert total(counts) == (504950, 1051264)
+assert total(immediate) == (329800, 701440)
+assert total(rescheduled) == (440950, 789120)
+print("prod zone loss: immediate", total(immediate), "rescheduled", total(rescheduled))
 
 # G, S, L, R, I, P, ingress, istiod, CNPG. For two zones round up on both sides.
 normal = [(1,1,2,0,0,3,1,0,0), (1,1,2,0,0,3,1,0,0),
@@ -125,6 +152,7 @@ for active, rows in [(3, normal), (2, recovery)]:
         assert cpu <= 46000 and mem <= 90 * 1024
     cpu, mem = total({"pg": 2})
     assert cpu <= 22000 and mem <= 90 * 1024
+
 # ContainerResource uses the application request, without the sidecar.
 search = next(o["spec"] for o in board if o["kind"] == "Deployment"
               and o["metadata"]["name"] == "search-api")
