@@ -37,6 +37,8 @@ for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
         container = pod["spec"]["containers"][0]
         cpu, mem = resources(container["resources"]["requests"])
         if chart == "board":
+            rollout = spec["strategy"]["rollingUpdate"]
+            assert rollout == {"maxSurge": int(prod), "maxUnavailable": int(not prod)}
             a = pod["metadata"]["annotations"]
             assert a["sidecar.istio.io/nativeSidecar"] == "true"
             assert "readinessProbe" in container and pod["spec"]["terminationGracePeriodSeconds"] >= 75

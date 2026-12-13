@@ -8,7 +8,11 @@ spec:
   replicas: {{ .Values.replicas }}
   {{- end }}
   strategy:
+    {{- if .Values.global.prod }}
     rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+    {{- else }}
+    rollingUpdate: {maxUnavailable: 1, maxSurge: 0}
+    {{- end }}
   selector:
     matchLabels: {app: {{ $name }}}
   template:
