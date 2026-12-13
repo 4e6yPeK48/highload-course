@@ -13,7 +13,7 @@ Deployment_Node(a, "A · Yandex Cloud · ru-central1", "Россия") {
   Node(lb, "Публичный NLB", "Managed · TCP 443", "Создаёт контроллер по Service")
   Deployment_Node(zone, "Одна из трёх зон × 3", "a, b, d · числа ниже на зону") {
     Deployment_Node(k8s, "Один региональный Managed Kubernetes 1.35", "Фрагмент в зоне") {
-      Deployment_Node(apps, "apps · 4 × 36 vCPU / 96 ГиБ", "Группа узлов") {
+      Deployment_Node(apps, "apps · 4 × 48 vCPU / 96 ГиБ", "Группа узлов") {
         Container(ing, "istio-ingressgateway ×3", "Envoy", "TLS")
         Container(g, "gateway ×4", "Envoy", "JWT, лимиты")
         Container(s, "search-api ×3–4", "Go", "Поиск")

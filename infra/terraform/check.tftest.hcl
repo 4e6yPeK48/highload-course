@@ -23,7 +23,7 @@ run "topology" {
   }
   assert {
     condition = var.env == "prod" ? (
-      var.pool.apps.nodes == 4 && var.pool.apps.cores == 36 && var.pool.apps.memory == 96 &&
+      var.pool.apps.nodes == 4 && var.pool.apps.cores == 48 && var.pool.apps.memory == 96 &&
       var.pool.pg.nodes == 4 && var.pool.pg.cores == 24 && var.pool.pg.memory == 96 &&
       var.ceph.disk_gib == 32768 && var.data.search_gib == 256 && var.data.events_gib == 100
     ) : (var.pool.shared.nodes == 1 && var.pool.shared.cores == 6 && var.pool.shared.memory == 12)

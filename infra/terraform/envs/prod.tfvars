@@ -1,7 +1,7 @@
 env   = "prod"
 zones = ["ru-central1-a", "ru-central1-b", "ru-central1-d"]
 pool = {
-  apps = { nodes = 4, cores = 36, memory = 96 }
+  apps = { nodes = 4, cores = 48, memory = 96 }
   pg   = { nodes = 4, cores = 24, memory = 96 }
 }
 data = { cores = 40, memory = 128, search_gib = 256, events_gib = 100 }

@@ -40,6 +40,17 @@ for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
             a = pod["metadata"]["annotations"]
             assert a["sidecar.istio.io/nativeSidecar"] == "true"
             assert "readinessProbe" in container and pod["spec"]["terminationGracePeriodSeconds"] >= 75
+            assert cpu <= resources(container["resources"]["limits"])[0]
+            assert mem <= resources(container["resources"]["limits"])[1]
+            proxy = int(a["sidecar.istio.io/proxyCPU"].removesuffix("m"))
+            assert proxy <= int(a["sidecar.istio.io/proxyCPULimit"]) * 1000
+            if prod:
+                n = hpas[name]["minReplicas"] if name in hpas else spec["replicas"]
+                passes = {"gateway": 2 * 7535, "search-api": 46800 * .2,
+                          "listing-api": 2 * (20675 * .2 + 200 * 4),
+                          "outbox-relay": 1761 * .2, "search-indexer": 2400 * .2,
+                          "photo-worker": 200 * (4 + 3 * .2)}
+                assert proxy * .7 * (n - math.ceil(n / 3)) >= passes[name], name
             if name in ("photo-worker", "listing-api"):
                 slots = {e["name"]: int(e["value"]) for e in container["env"]}
                 if name == "photo-worker":
@@ -52,7 +63,7 @@ for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
                 else:
                     assert slots["DECODE_SLOTS"] == (2 if prod else 1)
                     assert slots["MAX_UPLOADS"] == (167 if prod else 1)
-            cpu += int(a["sidecar.istio.io/proxyCPU"].removesuffix("m"))
+            cpu += proxy
             mem += int(a["sidecar.istio.io/proxyMemory"].removesuffix("Mi"))
         if prod:
             spread = pod["spec"]["topologySpreadConstraints"][0]
@@ -104,10 +115,12 @@ for active, rows in [(3, normal), (2, recovery)]:
     for i, row in enumerate(rows):
         items = dict(zip(names, row))
         if i == 3:
-            items.update(monitoring=1, canary=1)
+            items["monitoring"] = 1
+        if i == 0:
+            items["canary"] = 1
         cpu, mem = total(items)
         print(active, "zones, node", i + 1, cpu, mem)
-        assert cpu <= 34000 and mem <= 90 * 1024
+        assert cpu <= 46000 and mem <= 90 * 1024
     cpu, mem = total({"pg": 2})
     assert cpu <= 22000 and mem <= 90 * 1024
 # ContainerResource uses the application request, without the sidecar.
