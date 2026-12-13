@@ -39,6 +39,15 @@ resource "yandex_vpc_security_group" "private" {
     protocol       = "ANY"
     v4_cidr_blocks = ["10.80.0.0/16", "10.81.0.0/16"]
   }
+  # Частный канал B. Только агенты контрольных точек, HTTPS и PostgreSQL.
+  dynamic "ingress" {
+    for_each = var.env == "prod" ? [443, 5432] : []
+    content {
+      protocol       = "TCP"
+      port           = ingress.value
+      v4_cidr_blocks = ["10.41.3.0/28"]
+    }
+  }
   # Сеть администрирования за существующим VPN.
   dynamic "ingress" {
     for_each = [22, 443, 6443]

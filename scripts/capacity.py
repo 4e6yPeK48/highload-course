@@ -54,6 +54,8 @@ for shard in pg:
     assert shard["instances"] == zones and shard["storage"]["size"] == ("160Gi" if prod else "10Gi")
     if prod:
         assert shard["postgresql"]["synchronous"]["dataDurability"] == "required"
+        assert shard["backup"]["barmanObjectStore"]["endpointCA"] == {"name": "archive-b", "key": "ca.crt"}
+        assert shard["replicationSlots"]["highAvailability"]["synchronizeLogicalDecoding"]
         assert shard["affinity"]["podAntiAffinityType"] == "required"
 sizes["pg"] = resources(pg[0]["resources"]["requests"])
 counts["pg"] = len(pg) * zones

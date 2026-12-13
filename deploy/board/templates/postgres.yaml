@@ -34,11 +34,16 @@ spec:
       number: 1
       dataDurability: required
       failoverQuorum: true
+  replicationSlots:
+    highAvailability:
+      enabled: true
+      synchronizeLogicalDecoding: true
   backup:
     retentionPolicy: "40d"
     barmanObjectStore:
       destinationPath: s3://catalog-backup-b/shard-{{ $id }}/
       endpointURL: https://s3-b.board.internal
+      endpointCA: {name: archive-b, key: ca.crt}
       s3Credentials:
         accessKeyId: {name: archive-b, key: access}
         secretAccessKey: {name: archive-b, key: secret}
