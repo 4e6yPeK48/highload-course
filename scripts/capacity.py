@@ -110,8 +110,20 @@ for active, rows in [(3, normal), (2, recovery)]:
         assert cpu <= 34000 and mem <= 90 * 1024
     cpu, mem = total({"pg": 2})
     assert cpu <= 22000 and mem <= 90 * 1024
-assert hpas["search-api"]["minReplicas"] == 9
-assert hpas["search-api"]["metrics"][0]["containerResource"]["target"]["averageUtilization"] == 70
+# ContainerResource uses the application request, without the sidecar.
+search = next(o["spec"] for o in board if o["kind"] == "Deployment"
+              and o["metadata"]["name"] == "search-api")
+hpa = hpas["search-api"]
+metric = hpa["metrics"][0]["containerResource"]
+assert "replicas" not in search and metric["container"] == "search-api" and metric["name"] == "cpu"
+low, high = hpa["minReplicas"], hpa["maxReplicas"]
+app_cpu, _ = resources(search["template"]["spec"]["containers"][0]["resources"]["requests"])
+target = app_cpu * metric["target"]["averageUtilization"] / 100
+assert (low, high) == (9, 12)
+assert 10_000 * .7 <= (low - math.ceil(low / 3)) * app_cpu * .7
+burst = 13_000 * .7
+assert burst / (low * target) > 1.10 and math.ceil(burst / target) == high
+assert burst <= (high - math.ceil(high / 3)) * app_cpu * .7
 
 # Recovery envelope, decimal MB. Eight shards restore in parallel.
 with open("infra/storage/vault.yaml") as stream:
