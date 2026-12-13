@@ -21,6 +21,17 @@ def resources(values):
 
 
 board = objects("board")
+routes = {o["metadata"]["name"]: o["spec"] for o in board if o["kind"] == "VirtualService"}
+assert set(routes) == {"public", "listing-api", "search-api"}
+for name, route in routes.items():
+    service = "gateway" if name == "public" else name
+    host = f"{service}.board.svc.cluster.local"
+    if name != "public":
+        assert route["gateways"] == ["mesh"] and route["hosts"] == [host]
+    rule, = route["http"]
+    assert rule["retries"]["attempts"] == 0
+    assert rule["route"] == [{"destination": {"host": host, "port": {"number": 8080}}}]
+
 hpas = {o["metadata"]["name"]: o["spec"] for o in board if o["kind"] == "HorizontalPodAutoscaler"}
 budgets = {o["metadata"]["name"] for o in board if o["kind"] == "PodDisruptionBudget"}
 sizes, counts = {}, {}
