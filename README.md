@@ -8,6 +8,7 @@
 
 1. [ДЗ-1. Роли, сценарии, требования и профиль нагрузки](docs/1-requirements.md).
 2. [ДЗ-2. Контейнерная архитектура, контракты и расчёт нагрузки](docs/2-architecture.md).
+3. [ДЗ-3. Платформа, Terraform и Helm](docs/3-platform.md) · [Схема prod](docs/diagrams/deployment.svg) · [Локальная проверка](docs/3-platform.md#проверка).
 
 ## Что работает
 

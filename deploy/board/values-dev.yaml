@@ -1,0 +1,29 @@
+global:
+  prod: false
+  host: api.dev.board.example.ru
+  pool: shared
+postgres:
+  shards: 1
+  instances: 1
+  disk: 10Gi
+  requests: {cpu: "1", memory: 2048Mi}
+gateway:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: "1", memory: 512Mi}
+search-api:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: "1", memory: 512Mi}
+listing-api:
+  env: {DECODE_SLOTS: 1, MAX_UPLOADS: 1}
+  requests: {cpu: 500m, memory: 1024Mi}
+  limits: {cpu: "2", memory: 2048Mi}
+outbox-relay:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: 500m, memory: 512Mi}
+search-indexer:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: "1", memory: 512Mi}
+photo-worker:
+  env: {CPU_SLOTS: 1, MAX_INFLIGHT: 1}
+  requests: {cpu: "1", memory: 1024Mi}
+  limits: {cpu: "2", memory: 2048Mi}

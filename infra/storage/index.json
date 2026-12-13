@@ -1,0 +1,25 @@
+{
+  "index_patterns": ["listings-v*"],
+  "template": {
+    "settings": {
+      "number_of_shards": 12,
+      "number_of_replicas": 1,
+      "refresh_interval": "1s"
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "listingId": {"type": "keyword"},
+        "thumbKey": {"type": "keyword"},
+        "title": {"type": "text", "analyzer": "russian"},
+        "description": {"type": "text", "analyzer": "russian"},
+        "visible": {"type": "boolean"},
+        "categoryId": {"type": "integer"},
+        "cityId": {"type": "integer"},
+        "priceKopecks": {"type": "long"},
+        "version": {"type": "long"},
+        "createdAt": {"type": "date"}
+      }
+    }
+  }
+}

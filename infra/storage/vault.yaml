@@ -1,0 +1,20 @@
+# Planned component of listings-db. Run on two independent recovery hosts.
+services:
+  checkpoint:
+    image: registry.example.com/board/checkpoint:1.0.0
+    restart: unless-stopped
+    volumes:
+      - /etc/board/checkpoint:/credentials:ro
+    environment:
+      CREDENTIALS_DIR: /credentials
+      PG_SHARDS: "8"
+      PUBLICATION: backup_photo_changes
+      SOURCE: https://s3-a.board.internal/listing-media-a
+      TARGET: https://s3-b.board.internal/listing-media-b
+      ARCHIVE: https://s3-b.board.internal/catalog-backup-b
+      MARKER_INTERVAL: 15m
+      MAX_BASE_AGE: 6h
+      WARN_CHECKPOINT_AGE: 45m
+      MAX_CHECKPOINT_AGE: 1h
+      COPY_CONCURRENCY: "128"
+      CHECKSUM: SHA256

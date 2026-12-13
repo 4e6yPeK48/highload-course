@@ -1,0 +1,93 @@
+name: board-data
+services:
+  events:
+    image: apache/kafka:3.9.1
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: ${KAFKA_MEMORY}
+    volumes:
+      - /srv/events:/var/lib/kafka/data
+      - /etc/board/kafka:/etc/kafka/secrets:ro
+    environment:
+      CLUSTER_ID: ${KRAFT_ID}
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP}
+      KAFKA_NODE_ID: ${NODE}
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: ${VOTERS}
+      KAFKA_LISTENERS: SSL://0.0.0.0:9093,CONTROLLER://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: SSL://${IP}:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL,CONTROLLER:SSL
+      KAFKA_INTER_BROKER_LISTENER_NAME: SSL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_SSL_CLIENT_AUTH: required
+      KAFKA_SSL_KEYSTORE_FILENAME: broker.jks
+      KAFKA_SSL_TRUSTSTORE_FILENAME: trust.jks
+      KAFKA_SSL_KEYSTORE_CREDENTIALS: store-password
+      KAFKA_SSL_KEY_CREDENTIALS: key-password
+      KAFKA_SSL_TRUSTSTORE_CREDENTIALS: trust-password
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 72
+      KAFKA_LOG_SEGMENT_BYTES: 67108864
+      KAFKA_LOG_ROLL_HOURS: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: ${RF}
+      KAFKA_MIN_INSYNC_REPLICAS: ${ISR}
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: ${RF}
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: ${RF}
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: ${ISR}
+  search:
+    image: opensearchproject/opensearch:2.19.3
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: ${SEARCH_MEMORY}
+    volumes:
+      - /srv/search:/usr/share/opensearch/data
+      - /etc/board/search:/usr/share/opensearch/config/certs:ro
+    environment:
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: ${SEARCH_HEAP}
+      cluster.name: board
+      node.name: data-${NODE}
+      network.host: ${IP}
+      discovery.seed_hosts: ${SEEDS}
+      cluster.initial_cluster_manager_nodes: ${MANAGERS}
+      plugins.security.ssl.transport.pemcert_filepath: certs/node.pem
+      plugins.security.ssl.transport.pemkey_filepath: certs/node.key
+      plugins.security.ssl.transport.pemtrustedcas_filepath: certs/ca.pem
+      plugins.security.ssl.http.enabled: "true"
+      plugins.security.ssl.http.pemcert_filepath: certs/node.pem
+      plugins.security.ssl.http.pemkey_filepath: certs/node.key
+      plugins.security.ssl.http.pemtrustedcas_filepath: certs/ca.pem
+      plugins.security.nodes_dn: "CN=data-*"
+      plugins.security.authcz.admin_dn: "CN=board-admin"
+  cache:
+    image: redis:7.4.2
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: ${CACHE_MEMORY}
+    volumes:
+      - /etc/board/cache:/tls:ro
+    command:
+      - redis-server
+      - --bind
+      - ${IP}
+      - --port
+      - "0"
+      - --tls-port
+      - "6380"
+      - --tls-cert-file
+      - /tls/node.pem
+      - --tls-key-file
+      - /tls/node.key
+      - --tls-ca-cert-file
+      - /tls/ca.pem
+      - --tls-auth-clients
+      - "yes"
+      - --maxmemory
+      - ${CACHE_SIZE}
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --appendonly
+      - "no"

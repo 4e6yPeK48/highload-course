@@ -1,0 +1,76 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Deployment>
+title Доска объявлений · prod · штатный режим
+skinparam defaultFontName SansSerif
+skinparam nodesep 30
+skinparam ranksep 85
+skinparam wrapWidth 210
+
+Person(client, "Покупатель, продавец, модератор")
+System_Ext(cdn, "media-cdn · РФ", "Подписанные WebP")
+Deployment_Node(a, "A · Yandex Cloud · ru-central1", "Россия") {
+  Node(lb, "Публичный NLB", "Managed · TCP 443", "Создаёт контроллер по Service")
+  Deployment_Node(zone, "Одна из трёх зон × 3", "a, b, d · числа ниже на зону") {
+    Deployment_Node(k8s, "Один региональный Managed Kubernetes 1.35", "Фрагмент в зоне") {
+      Deployment_Node(apps, "apps · 4 × 48 vCPU / 96 ГиБ", "Группа узлов") {
+        Container(ing, "istio-ingressgateway ×3", "Envoy", "TLS")
+        Container(g, "gateway ×4", "Envoy", "JWT, лимиты")
+        Container(s, "search-api ×3–4", "Go", "Поиск")
+        Container(l, "listing-api ×6", "Go", "Карточки и загрузки")
+        Container(r, "outbox-relay ×1", "Go")
+        Container(i, "search-indexer ×2", "Go")
+        Container(p, "photo-worker ×11", "Go")
+        Node(ctrl, "istiod ×1 · CNPG ×1", "Контроллеры")
+      }
+      Deployment_Node(pg, "pg · 4 × 24 vCPU / 96 ГиБ", "Отдельная группа") {
+        ContainerDb(db, "listings-db ×8", "PostgreSQL 18", "По экземпляру каждого шарда · 192 ГиБ SSD")
+      }
+    }
+    Deployment_Node(vm, "data · 1 ВМ на зону", "40 vCPU / 128 ГиБ") {
+      ContainerDb(cache, "search-cache", "Redis · 1 ГиБ")
+      ContainerDb(index, "search-index", "OpenSearch · 256 ГиБ")
+      ContainerQueue(k, "events", "Kafka KRaft · 100 ГиБ")
+    }
+    Deployment_Node(osd, "8 ВМ · 4 × 32 ТиБ каждая", "Ceph · один rack") {
+      ContainerDb(media, "media-store", "RGW · S3", "Три копии по зонам")
+    }
+  }
+  Deployment_Node(m, "Тот же Kubernetes · всего на кластер", "На узлах apps разных зон") {
+    ContainerDb(prom, "Prometheus ×2", "2 × 100 ГиБ PVC", "Один Operator")
+  }
+}
+Deployment_Node(b, "B · Санкт-Петербург · свои серверы", "3 стойки по 8 узлов Ceph") {
+  Node(dr, "Резерв для переключения", "Kubernetes и 3 data-узла", "Мощности как в A")
+  Container(cp, "Агент контрольных точек ×2", "Контур listings-db")
+  ContainerDb(v, "recovery-vault", "Ceph RGW", "WAL, базы, версии фото")
+}
+Rel(client, lb, "API", "HTTPS")
+Rel(client, cdn, "Фото", "HTTPS")
+Rel(lb, ing, "30443", "TCP")
+Rel(ing, g, "mTLS")
+Rel(g, s, "Поиск")
+Rel(g, l, "Каталог")
+Rel(s, cache, "GET/SET")
+Rel(s, index, "Поиск")
+Rel(l, db, "SQL")
+Rel(l, media, "PUT")
+Rel(r, db, "Outbox")
+Rel(r, k, "acks=all")
+Rel(i, k, "Poll изменений")
+Rel(p, k, "Poll заданий")
+Rel(i, index, "Проекция")
+Rel(p, db, "Статус")
+Rel(p, media, "GET/PUT")
+Rel(cdn, media, "Приватный канал · 10.42.0.0/28", "HTTPS 443 · WebP")
+Lay_R(lb, m)
+Lay_D(ing, ctrl)
+Lay_D(g, r)
+Lay_D(g, p)
+Lay_D(g, i)
+Rel(db, v, "WAL и базы")
+Rel(db, cp, "pgoutput")
+Rel(media, cp, "Версии")
+Rel(cp, v, "Фото и манифест")
+Rel(dr, v, "Восстановление")
+@enduml
