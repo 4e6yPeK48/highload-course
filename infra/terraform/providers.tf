@@ -11,4 +11,3 @@ terraform {
 
 # TF_VAR_folder_id, YC_CLOUD_ID и ключ авторизации задаются вне репозитория.
 provider "yandex" { folder_id = var.folder_id }
-
