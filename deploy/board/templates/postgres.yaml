@@ -47,15 +47,13 @@ spec:
       s3Credentials:
         accessKeyId: {name: archive-b, key: access}
         secretAccessKey: {name: archive-b, key: secret}
-      wal: {compression: gzip}
-      data: {compression: gzip}
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup
 metadata:
   name: listings-{{ $id }}-base
 spec:
-  schedule: "0 {{ $id }} 2 * * 0"
+  schedule: "0 {{ $id }} */4 * * *"
   cluster: {name: listings-{{ $id }}}
   immediate: true
     {{- end }}

@@ -13,6 +13,8 @@ services:
       TARGET: https://s3-b.board.internal/listing-media-b
       ARCHIVE: https://s3-b.board.internal/catalog-backup-b
       MARKER_INTERVAL: 15m
+      MAX_BASE_AGE: 6h
+      WARN_CHECKPOINT_AGE: 45m
       MAX_CHECKPOINT_AGE: 1h
       COPY_CONCURRENCY: "128"
       CHECKSUM: SHA256

@@ -24,7 +24,7 @@ Deployment_Node(a, "A · Yandex Cloud · ru-central1", "Россия") {
         Node(ctrl, "istiod ×1 · CNPG ×1", "Контроллеры")
       }
       Deployment_Node(pg, "pg · 4 × 24 vCPU / 96 ГиБ", "Отдельная группа") {
-        ContainerDb(db, "listings-db ×8", "PostgreSQL 18", "По экземпляру каждого шарда · 160 ГиБ SSD")
+        ContainerDb(db, "listings-db ×8", "PostgreSQL 18", "По экземпляру каждого шарда · 192 ГиБ SSD")
       }
     }
     Deployment_Node(vm, "data · 1 ВМ на зону", "40 vCPU / 128 ГиБ") {

@@ -5,7 +5,7 @@ global:
 postgres:
   shards: 8
   instances: 3
-  disk: 160Gi
+  disk: 192Gi
   requests: {cpu: "8", memory: 32768Mi}
 gateway:
   replicas: 12

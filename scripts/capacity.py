@@ -51,12 +51,15 @@ for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
 pg = [o["spec"] for o in board if o["kind"] == "Cluster"]
 assert len(pg) == (8 if prod else 1)
 for shard in pg:
-    assert shard["instances"] == zones and shard["storage"]["size"] == ("160Gi" if prod else "10Gi")
+    assert shard["instances"] == zones and shard["storage"]["size"] == ("192Gi" if prod else "10Gi")
     if prod:
         assert shard["postgresql"]["synchronous"]["dataDurability"] == "required"
         assert shard["backup"]["barmanObjectStore"]["endpointCA"] == {"name": "archive-b", "key": "ca.crt"}
         assert shard["replicationSlots"]["highAvailability"]["synchronizeLogicalDecoding"]
         assert shard["affinity"]["podAntiAffinityType"] == "required"
+backups = {o["spec"]["cluster"]["name"]: o["spec"]["schedule"]
+           for o in board if o["kind"] == "ScheduledBackup"}
+assert backups == ({f"listings-{i}": f"0 {i} */4 * * *" for i in range(8)} if prod else {})
 sizes["pg"] = resources(pg[0]["resources"]["requests"])
 counts["pg"] = len(pg) * zones
 sizes["monitoring"] = (2000, 8192) if prod else (500, 1024)
@@ -97,3 +100,22 @@ for active, rows in [(3, normal), (2, recovery)]:
     assert cpu <= 22000 and mem <= 90 * 1024
 assert hpas["search-api"]["minReplicas"] == 9
 assert hpas["search-api"]["metrics"][0]["containerResource"]["target"]["averageUtilization"] == 70
+
+# Recovery envelope, decimal MB. Eight shards restore in parallel.
+with open("infra/storage/vault.yaml") as stream:
+    agent = yaml.safe_load(stream)["services"]["checkpoint"]["environment"]
+assert int(agent["PG_SHARDS"]) == len(pg)
+assert agent["MAX_BASE_AGE"] == "6h" and agent["MARKER_INTERVAL"] == "15m"
+assert agent["WARN_CHECKPOINT_AGE"] == "45m" and agent["MAX_CHECKPOINT_AGE"] == "1h"
+assert all(s["backup"]["retentionPolicy"] == "40d" for s in pg)
+assert all(s["postgresql"]["parameters"]["archive_timeout"] == "300s" for s in pg)
+base, wal_rate, skew = 660_000, 25, 1.5 / len(pg)
+assert base * skew * 1e6 / 2**30 + 24 <= 192 * .8
+assert base * skew / 25 + 7 * 60 <= 2 * 3600
+restore = (base / 160 + wal_rate * 6 * 3600 / 80) * skew
+assert restore + 16 * 60 <= 50 * 60
+traffic = 439 + wal_rate + 25 * len(pg) + 36
+assert traffic < 1000 and 5 + traffic * 5 / (1000 - traffic) <= 20
+vault_tb = 681.8 * (1 + 42 / 90) + (base * (6 * 42 + 2) + wal_rate * 42 * 86400) / 1e6
+assert vault_tb * 1e12 <= 24 * 4 * 48 * 2**40 / 3 * .8
+print(f"DR model: restore {restore:.1f} s, vault {vault_tb:.2f} TB")
