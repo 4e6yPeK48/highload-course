@@ -5,7 +5,7 @@ import yaml
 
 site = sys.argv[1]
 network, zones, hosts, disks = {
-    "dev": (40, 1, 1, 1),
+    "dev": (40, 1, 1, 2),
     "prod": (40, 3, 8, 4),
     "vault": (41, 3, 8, 4),
 }[site]

@@ -30,7 +30,7 @@ run "topology" {
     error_message = "Expected one shared dev group or two pools per production zone."
   }
   assert {
-    condition     = length(yandex_compute_disk.data) == (var.env == "prod" ? 102 : 3)
+    condition     = length(yandex_compute_disk.data) == (var.env == "prod" ? 102 : 4)
     error_message = "Check Ceph OSD, search and Kafka disks."
   }
   assert {
@@ -44,7 +44,8 @@ run "topology" {
       var.pool.apps.nodes == 4 && var.pool.apps.cores == 48 && var.pool.apps.memory == 96 &&
       var.pool.pg.nodes == 4 && var.pool.pg.cores == 24 && var.pool.pg.memory == 96 &&
       var.ceph.disk_gib == 32768 && var.data.search_gib == 256 && var.data.events_gib == 100
-    ) : (var.pool.shared.nodes == 1 && var.pool.shared.cores == 6 && var.pool.shared.memory == 12)
+      ) : (var.pool.shared.nodes == 1 && var.pool.shared.cores == 6 && var.pool.shared.memory == 12 &&
+    var.ceph.memory == 12 && var.ceph.disks == 2 && var.ceph.disk_gib == 25)
     error_message = "Check node capacity and persistent disks against NODES and STORAGE."
   }
   assert {

@@ -53,6 +53,6 @@ osd = next(o for o in docs if o["service_type"] == "osd")
 dev = sys.argv[1] == "dev"
 assert len({h["addr"] for h in hosts}) == (1 if dev else 24)
 assert len({h["location"]["rack"] for h in hosts if "mon" in h["labels"]}) == (1 if dev else 3)
-assert len(osd["spec"]["data_devices"]["paths"]) == (1 if dev else 4)
+assert len(osd["spec"]["data_devices"]["paths"]) == (2 if dev else 4)
 print(sys.argv[1], "cephadm inventory OK")' "$site"
 done

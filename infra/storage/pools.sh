@@ -13,6 +13,13 @@ case "$1" in
       ceph osd pool set "$pool" size 3
       ceph osd pool set "$pool" min_size 2
     done ;;
-  dev) : ;; # cephadm bootstrap --single-host-defaults
+  dev)
+    # --single-host-defaults places two copies on different OSDs.
+    test "$(ceph osd stat -f json | python3 -c 'import json,sys; print(json.load(sys.stdin)["num_in_osds"])')" -eq 2
+    test "$(ceph config get osd osd_pool_default_size)" -eq 2
+    ceph osd pool ls detail -f json | python3 -c '
+import json, sys
+assert all(pool["size"] == 2 for pool in json.load(sys.stdin))'
+    ;;
   *) exit 2 ;;
 esac
