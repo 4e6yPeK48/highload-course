@@ -5,3 +5,7 @@
 /bin/
 *.test
 coverage.out
+.terraform/
+*.tfstate*
+*.tfplan
+crash.log
