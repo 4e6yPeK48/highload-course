@@ -11,8 +11,8 @@ gateway:
   replicas: 12
   proxyCPU: 500m
   proxyMemory: 256Mi
-  requests: {cpu: "2", memory: 1024Mi}
-  limits: {cpu: "4", memory: 2048Mi}
+  requests: {cpu: "2", memory: 6144Mi}
+  limits: {cpu: "4", memory: 8192Mi}
 search-api:
   replicas: 9
   hpa: {max: 12, target: 70}

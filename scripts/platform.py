@@ -46,3 +46,13 @@ for kind in ["prometheuses", "servicemonitors", "podmonitors", "prometheusrules"
     assert kind + ".monitoring.coreos.com" in names
 assert any(o["kind"] == "Deployment" and o["metadata"]["name"].endswith("-operator") for o in stack)
 assert any(o["kind"] == "Prometheus" for o in stack)
+
+prom = next(o["spec"] for o in stack if o["kind"] == "Prometheus")
+operator = next(o["spec"]["template"]["spec"]["containers"][0] for o in stack if o["kind"] == "Deployment")
+prod = env == "prod"
+assert prom["replicas"] == (2 if prod else 1)
+assert prom["storage"]["volumeClaimTemplate"]["spec"]["resources"]["requests"]["storage"] == ("100Gi" if prod else "10Gi")
+assert prom["resources"]["requests"] == ({"cpu": "800m", "memory": "3584Mi"} if prod else {"cpu": "350m", "memory": "768Mi"})
+assert operator["resources"]["requests"] == ({"cpu": "200m", "memory": "384Mi"} if prod else {"cpu": "100m", "memory": "192Mi"})
+assert "--config-reloader-cpu-request=50m" in operator["args"]
+assert "--config-reloader-memory-request=64Mi" in operator["args"]

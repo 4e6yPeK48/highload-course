@@ -39,7 +39,7 @@ spec:
           labelSelector:
             matchLabels: {app: {{ $name }}}
       {{- end }}
-      terminationGracePeriodSeconds: 60
+      terminationGracePeriodSeconds: 75
       containers:
         - name: {{ $name }}
           image: "{{ .Values.global.imagePrefix }}/{{ $name }}:{{ .Values.global.tag }}"
