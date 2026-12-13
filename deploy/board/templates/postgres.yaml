@@ -1,0 +1,57 @@
+{{- $pg := .Values.postgres }}
+{{- range $id := until (int $pg.shards) }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: listings-{{ $id }}
+spec:
+  instances: {{ $pg.instances }}
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.3
+  storage:
+    storageClass: yc-network-ssd
+    size: {{ $pg.disk }}
+  resources:
+    requests: {{ $pg.requests | toJson }}
+  affinity:
+    nodeSelector:
+      pool: {{ ternary "pg" "shared" $.Values.global.prod }}
+    {{- if $.Values.global.prod }}
+    tolerations:
+      - {key: dedicated, operator: Equal, value: pg, effect: NoSchedule}
+    enablePodAntiAffinity: true
+    topologyKey: topology.kubernetes.io/zone
+    podAntiAffinityType: required
+    {{- end }}
+  postgresql:
+    parameters:
+      synchronous_commit: "on"
+      wal_level: logical
+      archive_timeout: "300s"
+    {{- if $.Values.global.prod }}
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+      failoverQuorum: true
+  backup:
+    retentionPolicy: "40d"
+    barmanObjectStore:
+      destinationPath: s3://catalog-backup-b/shard-{{ $id }}/
+      endpointURL: https://s3-b.board.internal
+      s3Credentials:
+        accessKeyId: {name: archive-b, key: access}
+        secretAccessKey: {name: archive-b, key: secret}
+      wal: {compression: gzip}
+      data: {compression: gzip}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: listings-{{ $id }}-base
+spec:
+  schedule: "0 {{ $id }} 2 * * 0"
+  cluster: {name: listings-{{ $id }}}
+  immediate: true
+    {{- end }}
+{{- end }}

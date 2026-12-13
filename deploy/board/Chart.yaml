@@ -1,0 +1,29 @@
+apiVersion: v2
+name: board
+version: 0.1.0
+kubeVersion: ">=1.35.0-0"
+dependencies:
+  - name: workload
+    alias: gateway
+    repository: file://../workload
+    version: 0.1.0
+  - name: workload
+    alias: search-api
+    repository: file://../workload
+    version: 0.1.0
+  - name: workload
+    alias: listing-api
+    repository: file://../workload
+    version: 0.1.0
+  - name: workload
+    alias: outbox-relay
+    repository: file://../workload
+    version: 0.1.0
+  - name: workload
+    alias: search-indexer
+    repository: file://../workload
+    version: 0.1.0
+  - name: workload
+    alias: photo-worker
+    repository: file://../workload
+    version: 0.1.0

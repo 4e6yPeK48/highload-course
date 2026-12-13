@@ -1,0 +1,69 @@
+{{- $name := .Chart.Name }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  {{- if not .Values.hpa }}
+  replicas: {{ .Values.replicas }}
+  {{- end }}
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+        sidecar.istio.io/inject: "true"
+      annotations:
+        sidecar.istio.io/nativeSidecar: "true"
+        sidecar.istio.io/proxyCPU: {{ .Values.proxyCPU | quote }}
+        sidecar.istio.io/proxyMemory: {{ .Values.proxyMemory | quote }}
+        sidecar.istio.io/proxyCPULimit: "2"
+        sidecar.istio.io/proxyMemoryLimit: "512Mi"
+        proxy.istio.io/config: '{"holdApplicationUntilProxyStarts":true,"terminationDrainDuration":"10s"}'
+    spec:
+      nodeSelector: {pool: {{ .Values.global.pool }}}
+      {{- if .Values.global.prod }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels: {app: {{ $name }}}
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: {{ $name }}}
+      {{- end }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: {{ $name }}
+          image: "{{ .Values.global.imagePrefix }}/{{ $name }}:{{ .Values.global.tag }}"
+          envFrom:
+            - secretRef: {name: {{ $name }}-config}
+          ports:
+            - {name: admin, containerPort: 9090}
+            {{- if .Values.http }}
+            - {name: http, containerPort: 8080}
+            {{- end }}
+          startupProbe:
+            httpGet: {port: admin, path: /startup}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {port: admin, path: /ready}
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {port: admin, path: /live}
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              sleep: {seconds: 10}
+          resources:
+            requests: {{ .Values.requests | toJson }}
+            limits: {{ .Values.limits | toJson }}

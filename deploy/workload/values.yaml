@@ -1,0 +1,4 @@
+http: false
+replicas: 1
+proxyCPU: 100m
+proxyMemory: 128Mi

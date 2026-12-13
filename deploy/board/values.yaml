@@ -1,0 +1,9 @@
+global:
+  imagePrefix: registry.example.com/board
+  tag: "1.0.0"
+gateway:
+  http: true
+search-api:
+  http: true
+listing-api:
+  http: true

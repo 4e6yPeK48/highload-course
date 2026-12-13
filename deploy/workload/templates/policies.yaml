@@ -1,0 +1,39 @@
+{{- $name := .Chart.Name }}
+{{- if .Values.http }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+{{- end }}
+{{- if .Values.global.prod }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app: {{ $name }}}
+{{- end }}
+{{- with .Values.hpa }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}}
+  minReplicas: {{ $.Values.replicas }}
+  maxReplicas: {{ .max }}
+  metrics:
+    - type: ContainerResource
+      containerResource:
+        container: {{ $name }}
+        name: cpu
+        target: {type: Utilization, averageUtilization: {{ .target }}}
+{{- end }}

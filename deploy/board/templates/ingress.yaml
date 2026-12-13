@@ -1,0 +1,31 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: public
+spec:
+  selector: {istio: ingressgateway}
+  servers:
+    - port: {number: 443, name: https, protocol: HTTPS}
+      hosts: [{{ .Values.global.host | quote }}]
+      tls: {mode: SIMPLE, credentialName: board-tls}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: public
+spec:
+  hosts: [{{ .Values.global.host | quote }}]
+  gateways: [public]
+  http:
+    - route:
+        - destination:
+            host: gateway.{{ .Release.Namespace }}.svc.cluster.local
+            port: {number: 8080}
+      retries: {attempts: 0}
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+spec:
+  mtls: {mode: STRICT}

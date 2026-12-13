@@ -1,0 +1,4 @@
+apiVersion: v2
+name: workload
+version: 0.1.0
+description: HTTP API или фоновый обработчик доски объявлений

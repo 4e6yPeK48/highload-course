@@ -1,0 +1,21 @@
+dependencies:
+- name: workload
+  repository: file://../workload
+  version: 0.1.0
+- name: workload
+  repository: file://../workload
+  version: 0.1.0
+- name: workload
+  repository: file://../workload
+  version: 0.1.0
+- name: workload
+  repository: file://../workload
+  version: 0.1.0
+- name: workload
+  repository: file://../workload
+  version: 0.1.0
+- name: workload
+  repository: file://../workload
+  version: 0.1.0
+digest: sha256:74f5d5d17b2d53b44c4b5cf9443a694760b68b24e30e6ab3b6c76d42e6a23bb3
+generated: "2026-12-13T13:15:50.684474+03:00"

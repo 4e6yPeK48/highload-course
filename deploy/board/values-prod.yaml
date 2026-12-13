@@ -1,0 +1,42 @@
+global:
+  prod: true
+  host: api.board.example.ru
+  pool: apps
+postgres:
+  shards: 8
+  instances: 3
+  disk: 160Gi
+  requests: {cpu: "8", memory: 32768Mi}
+gateway:
+  replicas: 12
+  proxyCPU: 500m
+  proxyMemory: 256Mi
+  requests: {cpu: "2", memory: 1024Mi}
+  limits: {cpu: "4", memory: 2048Mi}
+search-api:
+  replicas: 9
+  hpa: {max: 12, target: 70}
+  proxyCPU: 250m
+  proxyMemory: 256Mi
+  requests: {cpu: "2", memory: 1024Mi}
+  limits: {cpu: "4", memory: 2048Mi}
+listing-api:
+  replicas: 18
+  proxyCPU: 500m
+  proxyMemory: 256Mi
+  requests: {cpu: "2", memory: 2048Mi}
+  limits: {cpu: "4", memory: 3072Mi}
+outbox-relay:
+  replicas: 3
+  requests: {cpu: "1", memory: 512Mi}
+  limits: {cpu: "2", memory: 1024Mi}
+search-indexer:
+  replicas: 6
+  requests: {cpu: "1", memory: 1024Mi}
+  limits: {cpu: "2", memory: 2048Mi}
+photo-worker:
+  replicas: 30
+  proxyCPU: 250m
+  proxyMemory: 256Mi
+  requests: {cpu: "3", memory: 3072Mi}
+  limits: {cpu: "4", memory: 4096Mi}
