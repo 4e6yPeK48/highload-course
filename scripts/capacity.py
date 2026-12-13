@@ -56,6 +56,13 @@ proxy_demand = {
     "search-indexer": 2400 * .2,
     "photo-worker": 200 * (4 + 3 * .2),
 }
+# One extra replica in the lost zone after rollout, at the baseline peak.
+skew_proxy = {
+    **proxy_demand,
+    "gateway": 2 * 6935,
+    "search-api": 36_000 * .2,
+    "outbox-relay": 761 * .2,
+}
 for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
     for obj in objects(chart):
         if obj["kind"] != "Deployment":
@@ -80,7 +87,10 @@ for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
                 n = hpas[name]["minReplicas"] if name in hpas else spec["replicas"]
                 remaining = n - math.ceil(n / zones)
                 assert proxy * .7 * remaining >= proxy_demand[name], name
-                assert cpu * .7 * remaining >= demand[name], name
+                assert cpu * .7 * (remaining - 1) >= demand[name], name
+                assert proxy * .7 * (remaining - 1) >= skew_proxy[name], name
+                if name == "gateway":
+                    assert mem >= math.ceil(200 * 42 / (remaining - 1)) * 5 + 894
             if name in ("photo-worker", "listing-api"):
                 slots = {e["name"]: int(e["value"]) for e in container["env"]}
                 if name == "photo-worker":
@@ -88,13 +98,16 @@ for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
                     assert slots["MAX_INFLIGHT"] == (96 if prod else 1)
                     if prod:
                         rate = min(.7 * cpu / 200, slots["MAX_INFLIGHT"] / 8)
-                        assert rate * remaining >= 200
+                        assert rate * (remaining - 1) >= 200
+                        assert math.ceil(60 / (remaining - 1)) * 200 / 60 <= rate
                 else:
                     assert slots["DECODE_SLOTS"] == (2 if prod else 1)
-                    assert slots["MAX_UPLOADS"] == (167 if prod else 1)
+                    assert slots["MAX_UPLOADS"] == (math.ceil(200 * 10 / (remaining - 1)) if prod else 1)
             cpu += proxy
             mem += int(a["sidecar.istio.io/proxyMemory"].removesuffix("Mi"))
         if prod:
+            if name == "istio-ingressgateway":
+                assert (spec["replicas"] - math.ceil(spec["replicas"] / zones) - 1) * cpu * .7 >= 6935
             spread = pod["spec"]["topologySpreadConstraints"][0]
             assert spread["topologyKey"] == "topology.kubernetes.io/zone" and spread["maxSkew"] == 1
         sizes[name] = cpu, mem
@@ -140,16 +153,16 @@ for key in names + ["pg"]:
     n = hpas[key]["minReplicas"] if key in hpas else counts[key]
     immediate[key] = n - math.ceil(n / zones)
 rescheduled = dict(counts, pg=immediate["pg"])
-assert total(counts) == (504950, 1051264)
-assert total(immediate) == (329800, 701440)
-assert total(rescheduled) == (440950, 789120)
+assert total(counts) == (520700, 1073536)
+assert total(immediate) == (340300, 716288)
+assert total(rescheduled) == (456700, 811392)
 print("prod zone loss: immediate", total(immediate), "rescheduled", total(rescheduled))
 
 # G, S, L, R, I, P, ingress, istiod, CNPG. For two zones round up on both sides.
 normal = [(1,1,2,0,0,3,1,0,0), (1,1,2,0,0,3,1,0,0),
-          (1,1,1,1,1,2,1,1,1), (1,1,1,0,1,2,0,0,0)]
-recovery = [(2,1,2,0,1,4,1,0,0), (1,2,2,1,1,4,1,0,0),
-            (1,2,2,1,1,4,1,1,1), (2,1,3,0,0,3,2,1,1)]
+          (1,1,1,1,1,2,1,1,1), (1,1,1,0,1,3,0,0,0)]
+recovery = [(2,1,2,0,1,4,1,0,0), (1,2,2,1,1,5,1,0,0),
+            (1,2,2,1,1,5,1,1,1), (2,1,3,0,0,3,2,1,1)]
 for active, rows in [(3, normal), (2, recovery)]:
     assert [sum(col) for col in zip(*rows)] == [math.ceil(counts[k] / active) for k in names]
     for i, row in enumerate(rows):

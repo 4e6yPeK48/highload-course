@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+python3 -B scripts/test_zones.py
 for root in terraform platform; do
   terraform -chdir="infra/$root" fmt -check -recursive
   terraform -chdir="infra/$root" init -backend=false -input=false -lockfile=readonly

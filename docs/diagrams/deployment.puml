@@ -20,7 +20,7 @@ Deployment_Node(a, "A · Yandex Cloud · ru-central1", "Россия") {
         Container(l, "listing-api ×6", "Go", "Карточки и загрузки")
         Container(r, "outbox-relay ×1", "Go")
         Container(i, "search-indexer ×2", "Go")
-        Container(p, "photo-worker ×10", "Go")
+        Container(p, "photo-worker ×11", "Go")
         Node(ctrl, "istiod ×1 · CNPG ×1", "Контроллеры")
       }
       Deployment_Node(pg, "pg · 4 × 24 vCPU / 96 ГиБ", "Отдельная группа") {
