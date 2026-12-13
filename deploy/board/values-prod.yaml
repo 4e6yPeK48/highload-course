@@ -21,6 +21,7 @@ search-api:
   requests: {cpu: "2", memory: 1024Mi}
   limits: {cpu: "4", memory: 2048Mi}
 listing-api:
+  env: {DECODE_SLOTS: 2, MAX_UPLOADS: 167}
   replicas: 18
   proxyCPU: 500m
   proxyMemory: 256Mi
@@ -35,6 +36,7 @@ search-indexer:
   requests: {cpu: "1", memory: 1024Mi}
   limits: {cpu: "2", memory: 2048Mi}
 photo-worker:
+  env: {CPU_SLOTS: 3, MAX_INFLIGHT: 96}
   replicas: 30
   proxyCPU: 250m
   proxyMemory: 256Mi

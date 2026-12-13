@@ -40,6 +40,18 @@ for chart in ["board", "gateway", "istiod", "cloudnative-pg"]:
             a = pod["metadata"]["annotations"]
             assert a["sidecar.istio.io/nativeSidecar"] == "true"
             assert "readinessProbe" in container and pod["spec"]["terminationGracePeriodSeconds"] >= 75
+            if name in ("photo-worker", "listing-api"):
+                slots = {e["name"]: int(e["value"]) for e in container["env"]}
+                if name == "photo-worker":
+                    assert slots["CPU_SLOTS"] == (3 if prod else 1)
+                    assert slots["MAX_INFLIGHT"] == (96 if prod else 1)
+                    if prod:
+                        surviving = spec["replicas"] * 2 // 3
+                        rate = min(.7 * cpu / 200, slots["MAX_INFLIGHT"] / 8)
+                        assert rate * surviving >= 200
+                else:
+                    assert slots["DECODE_SLOTS"] == (2 if prod else 1)
+                    assert slots["MAX_UPLOADS"] == (167 if prod else 1)
             cpu += int(a["sidecar.istio.io/proxyCPU"].removesuffix("m"))
             mem += int(a["sidecar.istio.io/proxyMemory"].removesuffix("Mi"))
         if prod:

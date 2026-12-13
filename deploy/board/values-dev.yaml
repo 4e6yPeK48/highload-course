@@ -14,6 +14,7 @@ search-api:
   requests: {cpu: 250m, memory: 256Mi}
   limits: {cpu: "1", memory: 512Mi}
 listing-api:
+  env: {DECODE_SLOTS: 1, MAX_UPLOADS: 1}
   requests: {cpu: 500m, memory: 1024Mi}
   limits: {cpu: "2", memory: 2048Mi}
 outbox-relay:
@@ -23,5 +24,6 @@ search-indexer:
   requests: {cpu: 250m, memory: 256Mi}
   limits: {cpu: "1", memory: 512Mi}
 photo-worker:
+  env: {CPU_SLOTS: 1, MAX_INFLIGHT: 1}
   requests: {cpu: "1", memory: 1024Mi}
   limits: {cpu: "2", memory: 2048Mi}

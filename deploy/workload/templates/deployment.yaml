@@ -43,6 +43,13 @@ spec:
       containers:
         - name: {{ $name }}
           image: "{{ .Values.global.imagePrefix }}/{{ $name }}:{{ .Values.global.tag }}"
+          {{- with .Values.env }}
+          env:
+            {{- range $key, $value := . }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- end }}
           envFrom:
             - secretRef: {name: {{ $name }}-config}
           ports:
