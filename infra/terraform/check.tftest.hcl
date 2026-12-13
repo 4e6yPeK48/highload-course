@@ -29,4 +29,10 @@ run "topology" {
     ) : (var.pool.shared.nodes == 1 && var.pool.shared.cores == 6 && var.pool.shared.memory == 12)
     error_message = "Check node capacity and persistent disks against NODES and STORAGE."
   }
+  assert {
+    condition = alltrue([
+      for disk in yandex_compute_disk.data : disk.block_size == (disk.size > 8192 ? 16384 : 4096)
+    ])
+    error_message = "A 32 TiB network SSD requires at least a 16 KiB block."
+  }
 }

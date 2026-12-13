@@ -22,10 +22,11 @@ resource "yandex_compute_disk" "data" {
   for_each = merge([for host, vm in local.hosts : {
     for disk, size in vm.disks : "${host}-${disk}" => { size = size, zone = vm.zone }
   }]...)
-  name = "${local.name}-${each.key}"
-  zone = each.value.zone
-  type = "network-ssd"
-  size = each.value.size
+  name       = "${local.name}-${each.key}"
+  zone       = each.value.zone
+  type       = "network-ssd"
+  size       = each.value.size
+  block_size = each.value.size > 8192 ? 16384 : 4096
 }
 
 resource "yandex_compute_instance" "data" {
