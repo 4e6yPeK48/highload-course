@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {"AWS": "arn:aws:iam:::user/board-cdn"},
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::listing-media-a/variants/webp-v1/*/thumb.webp",
+        "arn:aws:s3:::listing-media-a/variants/webp-v1/*/card.webp"
+      ]
+    }
+  ]
+}

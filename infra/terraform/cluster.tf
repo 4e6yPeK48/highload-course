@@ -26,7 +26,7 @@ resource "yandex_kubernetes_cluster" "board" {
   master {
     version            = local.version
     public_ip          = false
-    security_group_ids = [yandex_vpc_security_group.private.id]
+    security_group_ids = [yandex_vpc_security_group.private.id, yandex_vpc_security_group.k8s_checks.id]
     dynamic "master_location" {
       for_each = yandex_vpc_subnet.zone
       content {
@@ -59,7 +59,7 @@ resource "yandex_kubernetes_node_group" "pool" {
     }
     network_interface {
       subnet_ids         = [yandex_vpc_subnet.zone[each.value.zone].id]
-      security_group_ids = [yandex_vpc_security_group.private.id, yandex_vpc_security_group.nlb.id]
+      security_group_ids = [yandex_vpc_security_group.private.id, yandex_vpc_security_group.k8s_checks.id, yandex_vpc_security_group.nlb.id]
       nat                = false
     }
   }

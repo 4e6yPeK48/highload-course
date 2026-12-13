@@ -71,11 +71,31 @@ resource "yandex_vpc_security_group" "nlb" {
     port           = 30443
     v4_cidr_blocks = ["0.0.0.0/0"]
   }
+}
+
+resource "yandex_vpc_security_group" "k8s_checks" {
+  name       = "${local.name}-k8s-checks"
+  network_id = yandex_vpc_network.board.id
   ingress {
     protocol          = "TCP"
     predefined_target = "loadbalancer_healthchecks"
-    from_port         = 30000
-    to_port           = 32767
+    from_port         = 0
+    to_port           = 65535
+  }
+  ingress {
+    protocol       = "ICMP"
+    v4_cidr_blocks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+  }
+}
+
+resource "yandex_vpc_security_group" "origin" {
+  count      = var.env == "prod" ? 1 : 0
+  name       = "${local.name}-cdn-origin"
+  network_id = yandex_vpc_network.board.id
+  ingress {
+    protocol       = "TCP"
+    port           = 443
+    v4_cidr_blocks = ["10.42.0.0/28"]
   }
 }
 

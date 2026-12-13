@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # AWS CLI is just the S3 client. Both endpoints are private Ceph RGW.
 set -eu
+cd "$(dirname "$0")"
 case "$1" in
   dev|prod) buckets="listing-media-a" ;;
   vault) buckets="listing-media-b catalog-backup-b" ;;
@@ -16,4 +17,8 @@ for bucket in $buckets; do
     s3api create-bucket
   fi
   s3api put-bucket-versioning --versioning-configuration Status=Enabled
+  if [ "$1" != dev ] && [ "$bucket" != catalog-backup-b ]; then
+    policy=$(sed "s/listing-media-a/$bucket/g" cdn-policy.json)
+    s3api put-bucket-policy --policy "$policy"
+  fi
 done

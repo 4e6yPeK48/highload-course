@@ -34,6 +34,16 @@ bash infra/storage/data.sh dev 0 config
 for n in 0 1 2; do bash infra/storage/data.sh prod "$n" config; done
 docker compose -f infra/storage/vault.yaml config -q
 python3 -m json.tool infra/storage/index.json >/dev/null
+python3 - <<'PYTEST'
+import json
+with open("infra/storage/cdn-policy.json") as f:
+    rule, = json.load(f)["Statement"]
+assert rule["Effect"] == "Allow" and rule["Action"] == "s3:GetObject"
+assert rule["Principal"] == {"AWS": "arn:aws:iam:::user/board-cdn"}
+assert set(rule["Resource"]) == {
+    f"arn:aws:s3:::listing-media-a/variants/webp-v1/*/{name}.webp" for name in ("thumb", "card")
+}
+PYTEST
 for site in dev prod vault; do
   python3 infra/storage/ceph.py "$site" | python3 -c '
 import sys, yaml

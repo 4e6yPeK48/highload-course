@@ -55,9 +55,12 @@ resource "yandex_compute_instance" "data" {
     }
   }
   network_interface {
-    subnet_id          = yandex_vpc_subnet.zone[each.value.zone].id
-    ip_address         = each.value.address
-    security_group_ids = [yandex_vpc_security_group.private.id]
+    subnet_id  = yandex_vpc_subnet.zone[each.value.zone].id
+    ip_address = each.value.address
+    security_group_ids = concat(
+      [yandex_vpc_security_group.private.id],
+      startswith(each.key, "ceph-") ? yandex_vpc_security_group.origin[*].id : []
+    )
   }
   metadata = { ssh-keys = "ubuntu:${var.ssh_public_key}" }
 }
