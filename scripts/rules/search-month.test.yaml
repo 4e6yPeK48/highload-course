@@ -76,3 +76,20 @@ tests:
         eval_time: 30d
         exp_samples:
           - {labels: 'board:search_timely:month', value: 0.75}
+  - name: A missing day is not a day of successful traffic
+    start_timestamp: "2026-04-01T00:00:00Z"
+    interval: 1h
+    input_series:
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
+        values: '0+100x240 _x24 26500+100x455'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="600"}'
+        values: '0+100x240 _x24 26500+100x455'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}'
+        values: '0+100x240 _x24 26500+100x455'
+    promql_expr_test:
+      - expr: count_over_time(board:search_events:day{part="eligible"}[30d])
+        eval_time: 30d
+        exp_samples:
+          - {labels: '{part="eligible"}', value: 29}
+      - {expr: 'board:search_availability:month', eval_time: 30d, exp_samples: []}
+      - {expr: 'board:search_timely:month', eval_time: 30d, exp_samples: []}
