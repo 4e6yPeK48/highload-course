@@ -70,15 +70,17 @@ spec:
             ) and (board:search_unpaired_buckets:day == 0)
         - record: board:closed_month:days
           expr: days_in_month(vector(time() - 86400)) and (day_of_month() == 1) and (hour() == 0)
+        # D full daily totals are recorded in the first UTC hour, D-1 days apart.
+        # Cut between dates so a later run last month cannot supply a missing day.
         - record: board:search_events:month
           expr: |
-            (sum_over_time(board:search_events:day[28d]) and (count_over_time(board:search_events:day[28d]) == 28) and on() (board:closed_month:days == 28))
+            (sum_over_time(board:search_events:day[27d12h]) and (count_over_time(board:search_events:day[27d12h]) == 28) and on() (board:closed_month:days == 28))
             or
-            (sum_over_time(board:search_events:day[29d]) and (count_over_time(board:search_events:day[29d]) == 29) and on() (board:closed_month:days == 29))
+            (sum_over_time(board:search_events:day[28d12h]) and (count_over_time(board:search_events:day[28d12h]) == 29) and on() (board:closed_month:days == 29))
             or
-            (sum_over_time(board:search_events:day[30d]) and (count_over_time(board:search_events:day[30d]) == 30) and on() (board:closed_month:days == 30))
+            (sum_over_time(board:search_events:day[29d12h]) and (count_over_time(board:search_events:day[29d12h]) == 30) and on() (board:closed_month:days == 30))
             or
-            (sum_over_time(board:search_events:day[31d]) and (count_over_time(board:search_events:day[31d]) == 31) and on() (board:closed_month:days == 31))
+            (sum_over_time(board:search_events:day[30d12h]) and (count_over_time(board:search_events:day[30d12h]) == 31) and on() (board:closed_month:days == 31))
         - record: board:search_availability:month
           expr: |
             sum(board:search_events:month{part="good"})

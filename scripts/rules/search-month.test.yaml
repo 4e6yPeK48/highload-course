@@ -42,6 +42,19 @@ tests:
       - expr: board:search_timely:month
         eval_time: 90d
         exp_samples: []
+  - name: December closed at 00:30, January closes at 00:00
+    start_timestamp: "2026-01-01T00:00:00Z"
+    interval: 30m
+    input_series:
+      - series: 'board:search_events:day{part="eligible"}'
+        values: '_ 999999'
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
+        values: '0+100x1488'
+    promql_expr_test:
+      - expr: board:search_availability:month
+        eval_time: 31d
+        exp_samples:
+          - {labels: 'board:search_availability:month', value: 1}
   - name: Leap February, evaluation 17 minutes after the hour
     start_timestamp: "2024-02-01T00:17:00Z"
     interval: 1h
@@ -76,18 +89,22 @@ tests:
         eval_time: 30d
         exp_samples:
           - {labels: 'board:search_timely:month', value: 0.75}
-  - name: A missing day is not a day of successful traffic
+  - name: March cannot replace a missing April day after a schedule change
     start_timestamp: "2026-04-01T00:00:00Z"
-    interval: 1h
+    interval: 30m
     input_series:
+      - series: 'board:search_events:day{part="eligible"}'
+        values: '_ 2400'
+      - series: 'board:search_events:day{part="good"}'
+        values: '_ 2400'
       - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
-        values: '0+100x240 _x24 26500+100x455'
+        values: '0+50x480 _x48 26450+50x911'
       - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="600"}'
-        values: '0+100x240 _x24 26500+100x455'
+        values: '0+50x480 _x48 26450+50x911'
       - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}'
-        values: '0+100x240 _x24 26500+100x455'
+        values: '0+50x480 _x48 26450+50x911'
     promql_expr_test:
-      - expr: count_over_time(board:search_events:day{part="eligible"}[30d])
+      - expr: count_over_time(board:search_events:day{part="eligible"}[29d12h])
         eval_time: 30d
         exp_samples:
           - {labels: '{part="eligible"}', value: 29}
