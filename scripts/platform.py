@@ -67,6 +67,10 @@ for resource in ["podMonitor", "rule"]:
     assert prom[resource + "Selector"] == {"matchLabels": {"release": "monitoring"}}
     assert prom[resource + "NamespaceSelector"] == {}
 
+mesh, = [yaml.safe_load(o["data"]["mesh"]) for o in objects["istiod"]
+         if o["kind"] == "ConfigMap" and "mesh" in o["data"]]
+assert mesh.get("defaultInboundHttpRetryPolicy") == {"attempts": 0}
+
 gateway = next(o for o in objects["gateway"] if o["kind"] == "Deployment")["spec"]["template"]
 assert gateway["metadata"]["labels"]["istio"] == "ingressgateway"
 assert any(port["name"] == "http-envoy-prom" and port["containerPort"] == 15090

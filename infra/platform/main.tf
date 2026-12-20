@@ -47,6 +47,7 @@ resource "helm_release" "pilot" {
     replicaCount              = local.prod ? 3 : 1
     topologySpreadConstraints = local.spread.istiod
     resources                 = { requests = local.prod ? { cpu = "500m", memory = "1024Mi" } : { cpu = "250m", memory = "256Mi" } }
+    meshConfig                = { defaultInboundHttpRetryPolicy = { attempts = 0 } }
     global                    = { proxy = { startupProbe = { enabled = true } } }
   })]
 }
