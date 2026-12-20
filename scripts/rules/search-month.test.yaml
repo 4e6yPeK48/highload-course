@@ -1,0 +1,78 @@
+rule_files: [search-month.yaml]
+evaluation_interval: 1h
+fuzzy_compare: true
+tests:
+  - name: January has 31 days, February has 28, March cannot borrow days from February
+    interval: 1h
+    input_series:
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
+        values: '0+90x744 67060+100x671 134160+0x744'
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="429"}'
+        values: '0+10x744 7440+0x671 7540+100x743'
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="400"}'
+        values: '0+100x2160'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="600.0"}'
+        values: '0+72x744 53668+100x671 120768+0x743'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}'
+        values: '0+90x744 67060+100x671 134160+0x744'
+    promql_expr_test:
+      - expr: board:search_availability:month
+        eval_time: 30d
+        exp_samples: []
+      - expr: board:search_availability:month
+        eval_time: 31d
+        exp_samples:
+          - {labels: 'board:search_availability:month', value: 0.9}
+      - expr: board:search_timely:month
+        eval_time: 31d
+        exp_samples:
+          - {labels: 'board:search_timely:month', value: 0.8}
+      - expr: board:search_availability:month
+        eval_time: 59d
+        exp_samples:
+          - {labels: 'board:search_availability:month', value: 1}
+      - expr: board:search_timely:month
+        eval_time: 59d
+        exp_samples:
+          - {labels: 'board:search_timely:month', value: 1}
+      - expr: board:search_availability:month
+        eval_time: 90d
+        exp_samples:
+          - {labels: 'board:search_availability:month', value: 0}
+      - expr: board:search_timely:month
+        eval_time: 90d
+        exp_samples: []
+  - name: Leap February, evaluation 17 minutes after the hour
+    start_timestamp: "2024-02-01T00:17:00Z"
+    interval: 1h
+    input_series:
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
+        values: '0+100x696'
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="503"}'
+        values: '0+0x695 90000'
+    promql_expr_test:
+      - expr: board:closed_month:days
+        eval_time: 29d
+        exp_samples:
+          - {labels: 'board:closed_month:days', value: 29}
+      - expr: board:search_availability:month
+        eval_time: 29d
+        exp_samples:
+          - {labels: 'board:search_availability:month', value: 1}
+  - name: April starts with one outage day without a histogram
+    start_timestamp: "2026-04-01T00:00:00Z"
+    interval: 1h
+    input_series:
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="503"}'
+        values: '0+100x24 2400+0x695'
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
+        values: '_x24 0+100x696'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="600"}'
+        values: '_x24 0+75x696'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}'
+        values: '_x24 0+100x696'
+    promql_expr_test:
+      - expr: board:search_timely:month
+        eval_time: 30d
+        exp_samples:
+          - {labels: 'board:search_timely:month', value: 0.75}

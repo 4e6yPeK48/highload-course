@@ -1,0 +1,61 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: board-search-month
+  namespace: board
+  labels: {release: monitoring}
+spec:
+  groups:
+    - name: board.search.calendar
+      interval: 1h
+      rules:
+        # The 1d subquery step anchors increase() at midnight UTC, regardless
+        # of the rule group's evaluation phase. Keep one point per closed day.
+        - record: board:search_events:day
+          labels: {part: eligible}
+          expr: |
+            last_over_time((
+              sum(increase(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[1d]))
+            )[1h:1d]) and on() (hour() == 0)
+        - record: board:search_events:day
+          labels: {part: good}
+          expr: |
+            last_over_time((
+              sum(increase(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}[1d]))
+              or vector(0)
+            )[1h:1d]) and on() (hour() == 0)
+        # An entire day with only failures contributes zero to both histogram
+        # counts. Missing buckets on a day with successes invalidate the month.
+        - record: board:search_events:day
+          labels: {part: fast}
+          expr: |
+            last_over_time((
+              sum(increase(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0"}[1d]))
+            )[1h:1d]) and on() (hour() == 0)
+            or (sum(board:search_events:day{part="good"}) == 0 and sum(board:search_events:day{part="eligible"}))
+        - record: board:search_events:day
+          labels: {part: timed}
+          expr: |
+            last_over_time((
+              sum(increase(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}[1d]))
+            )[1h:1d]) and on() (hour() == 0)
+            or (sum(board:search_events:day{part="good"}) == 0 and sum(board:search_events:day{part="eligible"}))
+        - record: board:closed_month:days
+          expr: days_in_month(vector(time() - 86400)) and (day_of_month() == 1) and (hour() == 0)
+        - record: board:search_events:month
+          expr: |
+            (sum_over_time(board:search_events:day[28d]) and (count_over_time(board:search_events:day[28d]) == 28) and on() (board:closed_month:days == 28))
+            or
+            (sum_over_time(board:search_events:day[29d]) and (count_over_time(board:search_events:day[29d]) == 29) and on() (board:closed_month:days == 29))
+            or
+            (sum_over_time(board:search_events:day[30d]) and (count_over_time(board:search_events:day[30d]) == 30) and on() (board:closed_month:days == 30))
+            or
+            (sum_over_time(board:search_events:day[31d]) and (count_over_time(board:search_events:day[31d]) == 31) and on() (board:closed_month:days == 31))
+        - record: board:search_availability:month
+          expr: |
+            sum(board:search_events:month{part="good"})
+            / (sum(board:search_events:month{part="eligible"}) > 0)
+        - record: board:search_timely:month
+          expr: |
+            sum(board:search_events:month{part="fast"})
+            / (sum(board:search_events:month{part="timed"}) > 0)
