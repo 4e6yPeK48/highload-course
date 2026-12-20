@@ -93,3 +93,34 @@ tests:
           - {labels: '{part="eligible"}', value: 29}
       - {expr: 'board:search_availability:month', eval_time: 30d, exp_samples: []}
       - {expr: 'board:search_timely:month', eval_time: 30d, exp_samples: []}
+  - name: The first interval after midnight belongs to the new day
+    start_timestamp: "2026-01-01T00:00:00Z"
+    interval: 1h
+    input_series:
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
+        values: '0+100x24 2500+100x719'
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="503"}'
+        values: '0+0x24 5600+0x719'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="600"}'
+        values: '0+100x24 2400+100x719'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}'
+        values: '0+100x744'
+    promql_expr_test:
+      - expr: board:search_availability:month
+        eval_time: 31d
+        exp_samples:
+          - {labels: 'board:search_availability:month', value: 0.93}
+      - expr: board:search_events:month{part="fast"}
+        eval_time: 31d
+        exp_samples:
+          - {labels: 'board:search_events:month{part="fast"}', value: 74300}
+  - name: A restart inside the day must not erase the first counter segment
+    interval: 1h
+    input_series:
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
+        values: '0+100x12 80+100x11'
+    promql_expr_test:
+      - expr: board:search_events:day{part="good"}
+        eval_time: 1d
+        exp_samples:
+          - {labels: 'board:search_events:day{part="good"}', value: 2380}

@@ -9,37 +9,51 @@ spec:
     - name: board.search.calendar
       interval: 1h
       rules:
-        # The 1d subquery step anchors increase() at midnight UTC, regardless
-        # of the rule group's evaluation phase. Keep one point per closed day.
-        - record: board:search_events:day
-          labels: {part: eligible}
+        # Select the same midnight observation for yesterday's close and today's
+        # opening. A new or reset series needs increase(), including one prior scrape.
+        - record: board:search_requests:day
           expr: |
             last_over_time((
-              sum(increase(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[1d]))
+              sum by (response_code, response_flags) (
+                (
+                  last_over_time(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[1d])
+                  - last_over_time(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[15s] offset 1d)
+                )
+                unless (resets(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[1d15s]) > 0)
+                or increase(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[1d15s])
+              )
             )[1h:1d]) and on() (hour() == 0)
+        - record: board:search_duration:day
+          expr: |
+            last_over_time((
+              sum by (le) (
+                (
+                  last_over_time(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0|[+]Inf"}[1d])
+                  - last_over_time(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0|[+]Inf"}[15s] offset 1d)
+                )
+                unless (resets(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0|[+]Inf"}[1d15s]) > 0)
+                or increase(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0|[+]Inf"}[1d15s])
+              )
+            )[1h:1d]) and on() (hour() == 0)
+        - record: board:search_events:day
+          labels: {part: eligible}
+          expr: sum(board:search_requests:day)
         - record: board:search_events:day
           labels: {part: good}
           expr: |
-            last_over_time((
-              sum(increase(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}[1d]))
-              or vector(0)
-            )[1h:1d]) and on() (hour() == 0)
-        # An entire day with only failures contributes zero to both histogram
-        # counts. Missing buckets on a day with successes invalidate the month.
+            sum(board:search_requests:day{response_code="200",response_flags="-"})
+            or 0 * sum(board:search_requests:day)
+        # With no successes the day contributes 0 to both histogram counts.
         - record: board:search_events:day
           labels: {part: fast}
           expr: |
-            last_over_time((
-              sum(increase(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0"}[1d]))
-            )[1h:1d]) and on() (hour() == 0)
-            or (sum(board:search_events:day{part="good"}) == 0 and sum(board:search_events:day{part="eligible"}))
+            sum(board:search_duration:day{le=~"600|600[.]0"})
+            or (sum(board:search_events:day{part="good"}) == 0)
         - record: board:search_events:day
           labels: {part: timed}
           expr: |
-            last_over_time((
-              sum(increase(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}[1d]))
-            )[1h:1d]) and on() (hour() == 0)
-            or (sum(board:search_events:day{part="good"}) == 0 and sum(board:search_events:day{part="eligible"}))
+            sum(board:search_duration:day{le="+Inf"})
+            or (sum(board:search_events:day{part="good"}) == 0)
         - record: board:closed_month:days
           expr: days_in_month(vector(time() - 86400)) and (day_of_month() == 1) and (hour() == 0)
         - record: board:search_events:month
