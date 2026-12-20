@@ -7,3 +7,56 @@ search-api:
   http: true
 listing-api:
   http: true
+
+# Одна попытка на участке. Внешний и внутренний таймауты взяты из BUDGET.
+routes:
+  searchListings:
+    method: GET
+    uri: {exact: /v1/search}
+    public: 570ms
+    upstream: 490ms
+  getPublicListing:
+    method: GET
+    uri: {regex: '^/v1/listings/[^/]+$'}
+    public: 280ms
+    upstream: 220ms
+  createListing:
+    method: POST
+    uri: {exact: /v1/listings}
+    public: 1450ms
+    upstream: 1200ms
+  preparePhotoBatch:
+    method: POST
+    uri: {exact: /v1/photo-batches}
+    public: 670ms
+    upstream: 565ms
+  uploadPhoto:
+    method: PUT
+    uri: {regex: '^/v1/photo-uploads/[^/]+$'}
+    public: 42000ms
+    upstream: 10000ms
+  updateListing:
+    method: PATCH
+    uri: {regex: '^/v1/listings/[^/]+$'}
+    public: 670ms
+    upstream: 565ms
+  getSellerListing:
+    method: GET
+    uri: {regex: '^/v1/me/listings/[^/]+$'}
+    public: 470ms
+    upstream: 370ms
+  listSellerListings:
+    method: GET
+    uri: {exact: /v1/me/listings}
+    public: 470ms
+    upstream: 370ms
+  getModerationListing:
+    method: GET
+    uri: {regex: '^/v1/moderation/listings/[^/]+$'}
+    public: 470ms
+    upstream: 370ms
+  decideModeration:
+    method: PUT
+    uri: {regex: '^/v1/moderation/listings/[^/]+/decision$'}
+    public: 670ms
+    upstream: 565ms

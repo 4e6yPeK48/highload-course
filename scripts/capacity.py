@@ -1,6 +1,7 @@
 """Check an explicit placement against the rendered workloads (mCPU and MiB)."""
 from pathlib import Path
 import math
+import re
 import sys
 import yaml
 
@@ -23,14 +24,45 @@ def resources(values):
 board = objects("board")
 routes = {o["metadata"]["name"]: o["spec"] for o in board if o["kind"] == "VirtualService"}
 assert set(routes) == {"public", "listing-api", "search-api"}
+# Outer and inner attempt timeouts from BUDGET, in milliseconds.
+timeouts = {
+    "searchListings": (570, 490), "getPublicListing": (280, 220),
+    "createListing": (1450, 1200), "preparePhotoBatch": (670, 565),
+    "uploadPhoto": (42000, 10000), "updateListing": (670, 565),
+    "getSellerListing": (470, 370), "listSellerListings": (470, 370),
+    "getModerationListing": (470, 370), "decideModeration": (670, 565),
+}
+contracts = {}
+for service in ["search-api", "listing-api"]:
+    api = yaml.safe_load(Path(f"api/{service}.openapi.yaml").read_text())
+    for path, methods in api["paths"].items():
+        for method, operation in methods.items():
+            if "operationId" in operation:
+                contracts[operation["operationId"]] = (service, method.upper(), path)
+assert contracts.keys() == timeouts.keys()
+assert {path for _, _, path in contracts.values()} == set(yaml.safe_load(Path("api/gateway.openapi.yaml").read_text())["paths"])
+
 for name, route in routes.items():
-    service = "gateway" if name == "public" else name
+    public = name == "public"
+    service = "gateway" if public else name
     host = f"{service}.board.svc.cluster.local"
-    if name != "public":
-        assert route["gateways"] == ["mesh"] and route["hosts"] == [host]
-    rule, = route["http"]
-    assert rule["retries"]["attempts"] == 0
-    assert rule["route"] == [{"destination": {"host": host, "port": {"number": 8080}}}]
+    domain = "api.board.example.ru" if prod else "api.dev.board.example.ru"
+    assert route["gateways"] == (["public"] if public else ["mesh"])
+    assert route["hosts"] == [domain if public else host]
+    expected = {op for op, (owner, _, _) in contracts.items() if public or owner == service}
+    assert len(route["http"]) == len(expected)
+    for rule in route["http"]:
+        op = rule["name"]
+        expected.remove(op)
+        match, = rule["match"]
+        owner, method, path = contracts[op]
+        assert match["method"] == {"exact": method}
+        uri = re.sub(r"{[^}]+}", "[^/]+", path)
+        assert match["uri"] == ({"exact": path} if uri == path else {"regex": f"^{uri}$"})
+        assert rule["timeout"] == f"{timeouts[op][0 if public else 1]}ms"
+        assert rule["retries"] == {"attempts": 0}
+        assert rule["route"] == [{"destination": {"host": host, "port": {"number": 8080}}}]
+print(env, "20 routes match OpenAPI and BUDGET")
 
 hpas = {o["metadata"]["name"]: o["spec"] for o in board if o["kind"] == "HorizontalPodAutoscaler"}
 budgets = {o["metadata"]["name"] for o in board if o["kind"] == "PodDisruptionBudget"}
