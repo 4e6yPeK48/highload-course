@@ -19,8 +19,10 @@ spec:
     metadata:
       labels:
         app: {{ $name }}
+        board-metrics: "true"
         sidecar.istio.io/inject: "true"
       annotations:
+        prometheus.istio.io/merge-metrics: "false"
         sidecar.istio.io/nativeSidecar: "true"
         sidecar.istio.io/proxyCPU: {{ .Values.proxyCPU | quote }}
         sidecar.istio.io/proxyMemory: {{ .Values.proxyMemory | quote }}
@@ -58,6 +60,7 @@ spec:
             - secretRef: {name: {{ $name }}-config}
           ports:
             - {name: admin, containerPort: 9090}
+            - {name: metrics, containerPort: 9091}
             {{- if .Values.http }}
             - {name: http, containerPort: 8080}
             {{- end }}

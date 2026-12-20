@@ -15,6 +15,17 @@ metadata:
   name: default
 spec:
   mtls: {mode: STRICT}
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: board-metrics
+spec:
+  selector:
+    matchLabels: {board-metrics: "true"}
+  mtls: {mode: STRICT}
+  portLevelMtls:
+    "9091": {mode: DISABLE}
 {{- range $name := list "public" "search-api" "listing-api" }}
 {{- $public := eq $name "public" }}
 {{- $service := ternary "gateway" $name $public }}
