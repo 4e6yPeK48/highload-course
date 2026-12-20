@@ -23,6 +23,16 @@ spec:
                 or increase(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[1d15s])
               )
             )[1h:1d]) and on() (hour() == 0)
+        # Check the same raw range as the daily counters before combining pods.
+        - record: board:search_unpaired_buckets:day
+          expr: |
+            last_over_time((
+              count(
+                count_values without (le) ("samples", count_over_time(
+                  istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0|[+]Inf"}[1d15s]
+                )) != 2
+              ) or vector(0)
+            )[1h:1d]) and on() (hour() == 0)
         - record: board:search_duration:day
           expr: |
             last_over_time((
@@ -47,13 +57,17 @@ spec:
         - record: board:search_events:day
           labels: {part: fast}
           expr: |
-            sum(board:search_duration:day{le=~"600|600[.]0"})
-            or (sum(board:search_events:day{part="good"}) == 0)
+            (
+              sum(board:search_duration:day{le=~"600|600[.]0"})
+              or (sum(board:search_events:day{part="good"}) == 0)
+            ) and (board:search_unpaired_buckets:day == 0)
         - record: board:search_events:day
           labels: {part: timed}
           expr: |
-            sum(board:search_duration:day{le="+Inf"})
-            or (sum(board:search_events:day{part="good"}) == 0)
+            (
+              sum(board:search_duration:day{le="+Inf"})
+              or (sum(board:search_events:day{part="good"}) == 0)
+            ) and (board:search_unpaired_buckets:day == 0)
         - record: board:closed_month:days
           expr: days_in_month(vector(time() - 86400)) and (day_of_month() == 1) and (hour() == 0)
         - record: board:search_events:month

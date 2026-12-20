@@ -124,3 +124,18 @@ tests:
         eval_time: 1d
         exp_samples:
           - {labels: 'board:search_events:day{part="good"}', value: 2380}
+  - name: Equal bucket totals from different pods cannot form a pair
+    interval: 1h
+    input_series:
+      - series: 'istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}'
+        values: '0+100x744'
+      - series: 'istio_request_duration_milliseconds_bucket{pod="a",scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="600"}'
+        values: '0+100x744'
+      - series: 'istio_request_duration_milliseconds_bucket{pod="b",scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}'
+        values: '0+100x744'
+    promql_expr_test:
+      - expr: board:search_availability:month
+        eval_time: 31d
+        exp_samples:
+          - {labels: 'board:search_availability:month', value: 1}
+      - {expr: 'board:search_timely:month', eval_time: 31d, exp_samples: []}

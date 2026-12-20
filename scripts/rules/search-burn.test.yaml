@@ -57,3 +57,31 @@ tests:
       - {expr: 'board:search_availability:ratio5m', eval_time: 2h, exp_samples: []}
     alert_rule_test:
       - {eval_time: 2h, alertname: SearchAvailabilityFastBurn, exp_alerts: []}
+  - name: A missing 600 ms bucket invalidates latency, not application availability
+    interval: 15s
+    input_series:
+      - series: 'istio_request_duration_milliseconds_bucket{pod="new",scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="600"}'
+        values: '0+100x240'
+      - series: 'istio_request_duration_milliseconds_bucket{pod="new",scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}'
+        values: '0+100x240'
+      - series: 'istio_request_duration_milliseconds_bucket{pod="old",scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}'
+        values: '0+100x240'
+      - series: 'istio_request_duration_milliseconds_bucket{pod="old",scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="600.0"}'
+        values: '_x121 12100+100x119'
+    promql_expr_test:
+      - {expr: 'board:search_timely:ratio5m', eval_time: 30m, exp_samples: []}
+      - {expr: 'board:search_timely:ratio1h', eval_time: 1h, exp_samples: []}
+      - expr: board:search_timely:ratio5m
+        eval_time: 1h
+        exp_samples:
+          - {labels: 'board:search_timely:ratio5m', value: 1}
+    alert_rule_test:
+      - {eval_time: 30m, alertname: SearchLatencyFastBurn, exp_alerts: []}
+      - eval_time: 30m
+        alertname: SearchLatencyBucketsIncomplete
+        exp_alerts:
+          - exp_labels: {severity: warning, scenario: S1}
+            exp_annotations:
+              summary: У поиска S1 неполная гистограмма задержки
+              description: За 5 минут расходятся ряды 600 мс и +Inf. Проверьте конфигурацию бакетов и сбор с каждого ingress.
+      - {eval_time: 1h, alertname: SearchLatencyBucketsIncomplete, exp_alerts: []}
