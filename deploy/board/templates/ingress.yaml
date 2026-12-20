@@ -9,40 +9,49 @@ spec:
       hosts: [{{ .Values.global.host | quote }}]
       tls: {mode: SIMPLE, credentialName: board-tls}
 ---
-apiVersion: networking.istio.io/v1
-kind: VirtualService
-metadata:
-  name: public
-spec:
-  hosts: [{{ .Values.global.host | quote }}]
-  gateways: [public]
-  http:
-    - route:
-        - destination:
-            host: gateway.{{ .Release.Namespace }}.svc.cluster.local
-            port: {number: 8080}
-      retries: {attempts: 0}
----
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
   name: default
 spec:
   mtls: {mode: STRICT}
-{{- range $service := list "search-api" "listing-api" }}
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: board-metrics
+spec:
+  selector:
+    matchLabels: {board-metrics: "true"}
+  mtls: {mode: STRICT}
+  portLevelMtls:
+    "9091": {mode: DISABLE}
+{{- range $name := list "public" "search-api" "listing-api" }}
+{{- $public := eq $name "public" }}
+{{- $service := ternary "gateway" $name $public }}
 {{- $host := printf "%s.%s.svc.cluster.local" $service $.Release.Namespace }}
 ---
 apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:
-  name: {{ $service }}
+  name: {{ $name }}
 spec:
-  hosts: [{{ $host | quote }}]
-  gateways: [mesh]
+  hosts: [{{ ternary $.Values.global.host $host $public | quote }}]
+  gateways: [{{ ternary "public" "mesh" $public }}]
   http:
-    - route:
+    {{- range $op, $route := $.Values.routes }}
+    {{- $upstream := ternary "search-api" "listing-api" (eq $op "searchListings") }}
+    {{- if or $public (eq $name $upstream) }}
+    - name: {{ $op }}
+      match:
+        - method: {exact: {{ $route.method }}}
+          uri: {{ $route.uri | toJson }}
+      timeout: {{ ternary $route.public $route.upstream $public }}
+      retries: {attempts: 0}
+      route:
         - destination:
             host: {{ $host | quote }}
             port: {number: 8080}
-      retries: {attempts: 0}
+    {{- end }}
+    {{- end }}
 {{- end }}

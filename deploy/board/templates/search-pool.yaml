@@ -1,0 +1,20 @@
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: search-api
+spec:
+  host: search-api.{{ .Release.Namespace }}.svc.cluster.local
+  workloadSelector:
+    matchLabels: {app: gateway}
+  trafficPolicy:
+    loadBalancer:
+      simple: LEAST_REQUEST
+      localityLbSetting: {enabled: false}
+    connectionPool:
+      tcp: {maxConnections: 1024, connectTimeout: 50ms}
+      http: {http1MaxPendingRequests: 64, http2MaxRequests: 1024}
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 5s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 20

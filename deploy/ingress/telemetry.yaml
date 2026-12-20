@@ -1,0 +1,20 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: board-scenario
+  namespace: istio-ingress
+spec:
+  selector:
+    matchLabels: {istio: ingressgateway}
+  metrics:
+    - providers:
+        - name: prometheus
+      overrides:
+        - match: {metric: REQUEST_COUNT}
+          tagOverrides:
+            scenario:
+              value: "request.method == 'GET' && request.url_path == '/v1/search' ? 'S1' : 'other'"
+        - match: {metric: REQUEST_DURATION}
+          tagOverrides:
+            scenario:
+              value: "request.method == 'GET' && request.url_path == '/v1/search' ? 'S1' : 'other'"

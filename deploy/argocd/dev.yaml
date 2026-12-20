@@ -1,0 +1,112 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: board-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/4e6yPeK48/highload-course.git
+  destinations:
+    - server: https://k8s.dev.board.example.ru
+      namespace: board
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "apps", kind: Deployment}
+    - {group: "", kind: Service}
+    - {group: "postgresql.cnpg.io", kind: Cluster}
+    - {group: "networking.istio.io", kind: Gateway}
+    - {group: "networking.istio.io", kind: VirtualService}
+    - {group: "networking.istio.io", kind: DestinationRule}
+    - {group: "security.istio.io", kind: PeerAuthentication}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: board-monitoring-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/4e6yPeK48/highload-course.git
+  destinations:
+    - server: https://k8s.dev.board.example.ru
+      namespace: board
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "monitoring.coreos.com", kind: PodMonitor}
+    - {group: "monitoring.coreos.com", kind: PrometheusRule}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: board-telemetry-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/4e6yPeK48/highload-course.git
+  destinations:
+    - server: https://k8s.dev.board.example.ru
+      namespace: istio-ingress
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "telemetry.istio.io", kind: Telemetry}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: board-dev
+  namespace: argocd
+spec:
+  project: board-dev
+  destination:
+    server: https://k8s.dev.board.example.ru
+    namespace: board
+  source:
+    repoURL: https://github.com/4e6yPeK48/highload-course.git
+    targetRevision: HW4-operations
+    path: deploy/board
+    helm:
+      releaseName: board
+      valueFiles: [values-dev.yaml]
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: board-monitoring-dev
+  namespace: argocd
+spec:
+  project: board-monitoring-dev
+  destination:
+    server: https://k8s.dev.board.example.ru
+    namespace: board
+  source:
+    repoURL: https://github.com/4e6yPeK48/highload-course.git
+    targetRevision: HW4-operations
+    path: monitoring
+    directory: {recurse: true}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: board-telemetry-dev
+  namespace: argocd
+spec:
+  project: board-telemetry-dev
+  destination:
+    server: https://k8s.dev.board.example.ru
+    namespace: istio-ingress
+  source:
+    repoURL: https://github.com/4e6yPeK48/highload-course.git
+    targetRevision: HW4-operations
+    path: deploy/ingress
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

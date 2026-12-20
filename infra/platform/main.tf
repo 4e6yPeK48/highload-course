@@ -47,6 +47,7 @@ resource "helm_release" "pilot" {
     replicaCount              = local.prod ? 3 : 1
     topologySpreadConstraints = local.spread.istiod
     resources                 = { requests = local.prod ? { cpu = "500m", memory = "1024Mi" } : { cpu = "250m", memory = "256Mi" } }
+    meshConfig                = { defaultInboundHttpRetryPolicy = { attempts = 0 } }
     global                    = { proxy = { startupProbe = { enabled = true } } }
   })]
 }
@@ -60,6 +61,12 @@ resource "helm_release" "gateway" {
   namespace        = "istio-ingress"
   create_namespace = true
   values = [yamlencode({
+    podAnnotations = {
+      "prometheus.io/scrape" = "false"
+      "sidecar.istio.io/statsHistogramBuckets" = jsonencode({
+        istio = [0.5, 1, 5, 10, 25, 50, 100, 250, 500, 600, 1000, 2500, 5000, 10000, 30000, 60000, 300000, 600000, 1800000, 3600000]
+      })
+    }
     autoscaling               = { enabled = false }
     replicaCount              = local.prod ? 9 : 1
     topologySpreadConstraints = local.spread.istio-ingressgateway

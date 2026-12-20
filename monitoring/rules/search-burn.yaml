@@ -1,0 +1,67 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: board-search-burn
+  namespace: board
+  labels: {release: monitoring}
+spec:
+  groups:
+    - name: board.search.burn
+      interval: 30s
+      rules:
+        - record: board:search_availability:ratio5m
+          expr: |
+            (sum(rate(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}[5m])) or vector(0))
+            / (sum(rate(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[5m])) > 0)
+        - record: board:search_availability:ratio1h
+          expr: |
+            (sum(rate(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-"}[1h])) or vector(0))
+            / (sum(rate(istio_requests_total{scrape_source="board_ingress",reporter="source",scenario="S1",response_code=~"200|429|5..|0"}[1h])) > 0)
+        # For each source and sample count, expect exactly two bounds: 600 and +Inf.
+        # Only the result of the check is stored, not the temporary sample-count label.
+        - record: board:search_unpaired_buckets:5m
+          expr: |
+            count(
+              count_values without (le) ("samples", count_over_time(
+                istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0|[+]Inf"}[5m]
+              )) != 2
+            ) or vector(0)
+        - record: board:search_unpaired_buckets:1h
+          expr: |
+            count(
+              count_values without (le) ("samples", count_over_time(
+                istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0|[+]Inf"}[1h]
+              )) != 2
+            ) or vector(0)
+        - record: board:search_timely:ratio5m
+          expr: |
+            sum(rate(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0"}[5m]))
+            / (sum(rate(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}[5m])) > 0)
+            and (board:search_unpaired_buckets:5m == 0)
+        - record: board:search_timely:ratio1h
+          expr: |
+            sum(rate(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le=~"600|600[.]0"}[1h]))
+            / (sum(rate(istio_request_duration_milliseconds_bucket{scrape_source="board_ingress",reporter="source",scenario="S1",response_code="200",response_flags="-",le="+Inf"}[1h])) > 0)
+            and (board:search_unpaired_buckets:1h == 0)
+        - alert: SearchAvailabilityFastBurn
+          expr: |
+            (board:search_availability:ratio1h < 1 - 14.4 * 0.0005)
+            and (board:search_availability:ratio5m < 1 - 14.4 * 0.0005)
+          labels: {severity: page, scenario: S1}
+          annotations:
+            summary: Поиск S1 теряет доступность
+            description: За 1 ч и 5 мин ошибки превысили 0,72%. Проверьте 429, 5xx и разрывы на ingress, затем пул search-api.
+        - alert: SearchLatencyFastBurn
+          expr: |
+            (board:search_timely:ratio1h < 1 - 14.4 * 0.01)
+            and (board:search_timely:ratio5m < 1 - 14.4 * 0.01)
+          labels: {severity: page, scenario: S1}
+          annotations:
+            summary: Поиск S1 не укладывается в 600 мс
+            description: За 1 ч и 5 мин больше 14,4% успешных ответов медленные. Сравните долю промахов Redis и время OpenSearch.
+        - alert: SearchLatencyBucketsIncomplete
+          expr: board:search_unpaired_buckets:5m > 0
+          labels: {severity: warning, scenario: S1}
+          annotations:
+            summary: У поиска S1 неполная гистограмма задержки
+            description: За 5 минут расходятся ряды 600 мс и +Inf. Проверьте конфигурацию бакетов и сбор с каждого ingress.

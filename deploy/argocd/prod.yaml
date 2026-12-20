@@ -1,0 +1,112 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: board-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/4e6yPeK48/highload-course.git
+  destinations:
+    - server: https://k8s.prod.board.example.ru
+      namespace: board
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "apps", kind: Deployment}
+    - {group: "", kind: Service}
+    - {group: "postgresql.cnpg.io", kind: Cluster}
+    - {group: "networking.istio.io", kind: Gateway}
+    - {group: "networking.istio.io", kind: VirtualService}
+    - {group: "networking.istio.io", kind: DestinationRule}
+    - {group: "security.istio.io", kind: PeerAuthentication}
+    - {group: "autoscaling", kind: HorizontalPodAutoscaler}
+    - {group: "policy", kind: PodDisruptionBudget}
+    - {group: "postgresql.cnpg.io", kind: ScheduledBackup}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: board-monitoring-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/4e6yPeK48/highload-course.git
+  destinations:
+    - server: https://k8s.prod.board.example.ru
+      namespace: board
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "monitoring.coreos.com", kind: PodMonitor}
+    - {group: "monitoring.coreos.com", kind: PrometheusRule}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: board-telemetry-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/4e6yPeK48/highload-course.git
+  destinations:
+    - server: https://k8s.prod.board.example.ru
+      namespace: istio-ingress
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "telemetry.istio.io", kind: Telemetry}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: board-prod
+  namespace: argocd
+spec:
+  project: board-prod
+  destination:
+    server: https://k8s.prod.board.example.ru
+    namespace: board
+  source:
+    repoURL: https://github.com/4e6yPeK48/highload-course.git
+    targetRevision: refs/tags/board-v1.0.0
+    path: deploy/board
+    helm:
+      releaseName: board
+      valueFiles: [values-prod.yaml]
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: search-api
+      namespace: board
+      jsonPointers: [/spec/replicas]
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: board-monitoring-prod
+  namespace: argocd
+spec:
+  project: board-monitoring-prod
+  destination:
+    server: https://k8s.prod.board.example.ru
+    namespace: board
+  source:
+    repoURL: https://github.com/4e6yPeK48/highload-course.git
+    targetRevision: refs/tags/board-v1.0.0
+    path: monitoring
+    directory: {recurse: true}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: board-telemetry-prod
+  namespace: argocd
+spec:
+  project: board-telemetry-prod
+  destination:
+    server: https://k8s.prod.board.example.ru
+    namespace: istio-ingress
+  source:
+    repoURL: https://github.com/4e6yPeK48/highload-course.git
+    targetRevision: refs/tags/board-v1.0.0
+    path: deploy/ingress
