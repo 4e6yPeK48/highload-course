@@ -11,6 +11,12 @@ for root in terraform platform; do
   terraform -chdir="infra/$root" init -backend=false -input=false -lockfile=readonly
   terraform -chdir="infra/$root" validate
 done
+github=https://raw.githubusercontent.com
+for kind in application appproject; do
+  curl -fsSL --retry 3 "$github/argoproj/argo-cd/v3.3.2/manifests/crds/$kind-crd.yaml" -o "$tmp/$kind.yaml"
+done
+curl -fsSL --retry 3 "$github/kubernetes/kubernetes/v1.35.0/api/openapi-spec/v3/apis__apiextensions.k8s.io__v1_openapi.json" -o "$tmp/apiextensions.json"
+python3 scripts/schemas.py "$tmp"
 helm dependency build deploy/board
 for env in dev prod; do
   dir="$tmp/$env"
@@ -20,15 +26,26 @@ for env in dev prod; do
     cat "$dir/plan"
     exit 1
   }
-  python3 scripts/platform.py "$env" "$dir" < "$dir/plan"
+  python3 -B scripts/platform.py "$env" "$dir" < "$dir/plan"
   values="deploy/board/values-$env.yaml"
-  helm lint deploy/board -f "$values"
-  helm template board deploy/board -n board -f "$values" --kube-version 1.35.0 |
-    tee "$dir/board.yaml" |
-    kubeconform -strict -summary -kubernetes-version 1.35.0 -schema-location default \
-      -schema-location "$dir/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+  helm lint deploy/board -f "$values" --kube-version 1.35.0
+  helm template board deploy/board -n board -f "$values" --kube-version 1.35.0 > "$dir/board.yaml"
+  kubeconform -strict -summary -kubernetes-version 1.35.0 \
+    -schema-location "$tmp/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
+    -schema-location "$dir/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
+    -schema-location "${BOARD_KUBE_SCHEMAS:-default}" \
+    "$dir"/{board,base,istiod,gateway,cloudnative-pg,kube-prometheus-stack}.yaml \
+    "deploy/argocd/$env.yaml" deploy/ingress monitoring
+  python3 scripts/operations.py "$env" "$dir"
   python3 scripts/capacity.py "$env" "$dir"
 done
+
+# Rules are identical across clusters. Test the extracted Prometheus files once.
+for file in monitoring/rules/*.yaml; do
+  promtool check rules "$tmp/prod/${file##*/}"
+done
+cp scripts/rules/*.test.yaml "$tmp/prod/"
+promtool test rules "$tmp"/prod/*.test.yaml
 
 for f in infra/storage/*.sh; do bash -n "$f"; done
 bash infra/storage/data.sh dev 0 config
